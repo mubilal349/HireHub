@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { BriefcaseBusiness, Mail, MapPin, ArrowRight } from "lucide-react";
 
 import Container from "./Container";
+import { FaGithub, FaLinkedin } from "react-icons/fa";
 
 const candidateLinks = [
   { label: "Browse Jobs", path: "/jobs" },
@@ -47,7 +48,7 @@ function Footer() {
                 aria-label="LinkedIn"
                 className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-sm font-bold transition hover:bg-blue-600 hover:text-white dark:border-slate-700"
               >
-                in
+                <FaLinkedin size={17} />
               </a>
 
               <a
@@ -67,7 +68,7 @@ function Footer() {
                 aria-label="GitHub"
                 className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 transition hover:bg-blue-600 hover:text-white dark:border-slate-700"
               >
-                GH
+                <FaGithub size={17} />
               </a>
             </div>
           </div>
