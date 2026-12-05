@@ -41,17 +41,10 @@ function AppRoutes() {
       {/* Dashboard Routes */}
       <Route element={<CandidateLayout />}>
         <Route path="/candidate/dashboard" element={<CandidateDashboard />} />
-        <Route element={<CandidateLayout />}>
-          <Route path="/candidate/dashboard" element={<CandidateDashboard />} />
-
-          <Route path="/candidate/applications" element={<Applications />} />
-
-          <Route path="/candidate/saved-jobs" element={<SavedJobs />} />
-
-          <Route path="/candidate/profile" element={<Profile />} />
-
-          <Route path="/candidate/settings" element={<Settings />} />
-        </Route>
+        <Route path="/candidate/applications" element={<Applications />} />
+        <Route path="/candidate/saved-jobs" element={<SavedJobs />} />
+        <Route path="/candidate/profile" element={<Profile />} />
+        <Route path="/candidate/settings" element={<Settings />} />
       </Route>
 
       <Route path="/recruiter/dashboard" element={<RecruiterDashboard />} />

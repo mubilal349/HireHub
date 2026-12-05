@@ -11,13 +11,19 @@ import {
   LogOut,
   Menu,
   X,
+  Bell,
 } from "lucide-react";
 
 import ThemeToggle from "../components/common/ThemeToggle";
 import BackToTop from "../components/common/BackToTop";
 import { supabase } from "../lib/supabase";
+import { useAuth } from "../context/AuthContext";
 
 function CandidateLayout() {
+  const { user } = useAuth();
+
+  const candidateName =
+    user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Candidate";
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -55,6 +61,23 @@ function CandidateLayout() {
       icon: Settings,
     },
   ];
+
+  const [notifications, setNotifications] = useState([
+    {
+      id: 1,
+      title: "Application Update",
+      message: "Your MERN Stack Developer application has been shortlisted.",
+      time: "10 minutes ago",
+      unread: true,
+    },
+    {
+      id: 2,
+      title: "New Job Opportunity",
+      message: "A new React Developer position matches your profile.",
+      time: "1 hour ago",
+      unread: true,
+    },
+  ]);
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -169,8 +192,11 @@ function CandidateLayout() {
             </button>
 
             <div>
-              <p className="text-sm font-bold text-slate-800 dark:text-white">
-                Candidate Portal
+              <p className="text-sm font-bold text-slate-500 dark:text-slate-400">
+                Welcome,{" "}
+                <span className="bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 bg-clip-text font-extrabold tracking-tight text-transparent">
+                  {candidateName}
+                </span>
               </p>
               <p className="hidden text-xs text-slate-400 sm:block">
                 Manage your career journey
@@ -178,7 +204,19 @@ function CandidateLayout() {
             </div>
           </div>
 
-          <ThemeToggle />
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              aria-label="Notifications"
+              className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <Bell size={20} />
+
+              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" />
+            </button>
+
+            <ThemeToggle />
+          </div>
         </header>
 
         {/* Page Content */}
