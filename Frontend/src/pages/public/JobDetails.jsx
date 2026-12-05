@@ -250,11 +250,65 @@ const relatedJobs = [
   },
 ];
 
+function getSavedJobs() {
+  try {
+    const savedJobs = JSON.parse(
+      localStorage.getItem("hirehub-saved-jobs") || "[]",
+    );
+
+    return Array.isArray(savedJobs) ? savedJobs : [];
+  } catch {
+    return [];
+  }
+}
+
 function JobDetails() {
   const { id } = useParams();
-  const [isSaved, setIsSaved] = useState(false);
+
+  const [savedJobIds, setSavedJobIds] = useState(getSavedJobs);
 
   const job = jobsData.find((item) => item.id === Number(id));
+
+  const isSaved = job ? savedJobIds.includes(job.id) : false;
+
+  const handleSaveJob = () => {
+    if (!job) return;
+
+    const updatedJobs = isSaved
+      ? savedJobIds.filter((savedId) => savedId !== job.id)
+      : [...savedJobIds, job.id];
+
+    setSavedJobIds(updatedJobs);
+
+    try {
+      localStorage.setItem("hirehub-saved-jobs", JSON.stringify(updatedJobs));
+    } catch (error) {
+      console.error("Unable to save job:", error);
+    }
+  };
+
+  const handleShareJob = async () => {
+    if (!job) return;
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: job.title,
+          text: `Check out this job at ${job.company}`,
+          url: window.location.href,
+        });
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(window.location.href);
+        alert("Job link copied to clipboard!");
+      } else {
+        alert("Sharing is not supported in this browser.");
+      }
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        console.error("Unable to share job:", error);
+      }
+    }
+  };
 
   if (!job) {
     return (
@@ -264,12 +318,15 @@ function JobDetails() {
             size={45}
             className="mx-auto mb-5 text-slate-400"
           />
+
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
             Job Not Found
           </h1>
+
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
             This job may have been removed or is no longer available.
           </p>
+
           <Link
             to="/jobs"
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
@@ -309,6 +366,7 @@ function JobDetails() {
                   <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-500/10 dark:text-blue-400">
                     {job.category}
                   </span>
+
                   <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
                     Actively Hiring
                   </span>
@@ -328,10 +386,12 @@ function JobDetails() {
                     <MapPin size={16} />
                     {job.location}
                   </span>
+
                   <span className="flex items-center gap-2">
                     <BriefcaseBusiness size={16} />
                     {job.type}
                   </span>
+
                   <span className="flex items-center gap-2">
                     <Clock3 size={16} />
                     {job.posted}
@@ -343,7 +403,7 @@ function JobDetails() {
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
-                onClick={() => setIsSaved((previous) => !previous)}
+                onClick={handleSaveJob}
                 className={`flex h-12 w-12 items-center justify-center rounded-xl border transition ${
                   isSaved
                     ? "border-blue-200 bg-blue-50 text-blue-600 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-400"
@@ -357,19 +417,7 @@ function JobDetails() {
 
               <button
                 type="button"
-                onClick={() => {
-                  if (navigator.share) {
-                    navigator
-                      .share({
-                        title: job.title,
-                        text: `Check out this job at ${job.company}`,
-                        url: window.location.href,
-                      })
-                      .catch(() => {});
-                  } else {
-                    navigator.clipboard?.writeText(window.location.href);
-                  }
-                }}
+                onClick={handleShareJob}
                 className="flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:text-blue-600 dark:border-slate-700 dark:text-slate-400 dark:hover:text-blue-400"
                 aria-label="Share job"
                 title="Share job"
@@ -378,7 +426,7 @@ function JobDetails() {
               </button>
 
               <a
-                href="mailto:careers@example.com?subject=Job Application"
+                href="mailto:careers@example.com?subject=Job%20Application"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700"
               >
                 Apply Now
@@ -387,11 +435,13 @@ function JobDetails() {
             </div>
           </div>
 
+          {/* Job Highlights */}
           <div className="mt-8 grid gap-4 border-t border-slate-100 pt-7 dark:border-slate-800 sm:grid-cols-2 lg:grid-cols-4">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
                 <Banknote size={19} />
               </div>
+
               <div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Salary Range
@@ -406,6 +456,7 @@ function JobDetails() {
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
                 <GraduationCap size={19} />
               </div>
+
               <div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Experience
@@ -420,6 +471,7 @@ function JobDetails() {
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
                 <CalendarDays size={19} />
               </div>
+
               <div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Posted
@@ -434,6 +486,7 @@ function JobDetails() {
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
                 <Clock3 size={19} />
               </div>
+
               <div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Apply Before
@@ -454,11 +507,13 @@ function JobDetails() {
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
                 Job Description
               </h2>
+
               <p className="mt-4 text-sm leading-8 text-slate-600 dark:text-slate-400">
                 {job.description}
               </p>
             </section>
 
+            {/* Responsibilities */}
             <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:p-8">
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
                 Key Responsibilities
@@ -480,6 +535,7 @@ function JobDetails() {
               </ul>
             </section>
 
+            {/* Qualifications */}
             <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:p-8">
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
                 Requirements & Qualifications
@@ -501,6 +557,7 @@ function JobDetails() {
               </ul>
             </section>
 
+            {/* Skills */}
             <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:p-8">
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
                 Required Skills
@@ -518,6 +575,7 @@ function JobDetails() {
               </div>
             </section>
 
+            {/* Company Information */}
             <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:p-8">
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
                 About the Company
@@ -527,10 +585,12 @@ function JobDetails() {
                 <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 font-bold text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
                   {job.initials}
                 </div>
+
                 <div>
                   <h3 className="font-bold text-slate-900 dark:text-white">
                     {job.company}
                   </h3>
+
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     {job.employees}
                   </p>
@@ -546,6 +606,7 @@ function JobDetails() {
                   <Globe size={16} />
                   {job.website}
                 </span>
+
                 <span className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
                   <Users size={16} />
                   {job.employees}
@@ -556,6 +617,7 @@ function JobDetails() {
 
           {/* Sidebar */}
           <aside className="space-y-6 lg:sticky lg:top-28">
+            {/* Job Overview */}
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                 Job Overview
@@ -568,8 +630,16 @@ function JobDetails() {
                     label: "Job Type",
                     value: job.type,
                   },
-                  { icon: MapPin, label: "Location", value: job.location },
-                  { icon: Banknote, label: "Salary", value: job.salary },
+                  {
+                    icon: MapPin,
+                    label: "Location",
+                    value: job.location,
+                  },
+                  {
+                    icon: Banknote,
+                    label: "Salary",
+                    value: job.salary,
+                  },
                   {
                     icon: GraduationCap,
                     label: "Experience",
@@ -586,10 +656,12 @@ function JobDetails() {
                       size={18}
                       className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400"
                     />
+
                     <div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         {label}
                       </p>
+
                       <p className="mt-1 text-sm font-semibold text-slate-800 dark:text-slate-200">
                         {value}
                       </p>
@@ -599,7 +671,7 @@ function JobDetails() {
               </div>
 
               <a
-                href="mailto:careers@example.com?subject=Job Application"
+                href="mailto:careers@example.com?subject=Job%20Application"
                 className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-700"
               >
                 Apply for This Job
@@ -640,7 +712,8 @@ function JobDetails() {
                         to={`/jobs/${item.id}`}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400"
                       >
-                        View <ArrowRight size={13} />
+                        View
+                        <ArrowRight size={13} />
                       </Link>
                     </div>
                   </div>
