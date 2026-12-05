@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+
 import { getAllJobs } from "../../services/jobService";
+import {
+  getMyApplications,
+  getMyApplicationCount,
+  getMyShortlistedCount,
+} from "../../services/applicationService";
+import { getMyProfile } from "../../services/profileService";
 import { useSavedJobs } from "../../context/SavedJobsContext";
+
 import {
   ArrowUpRight,
   BriefcaseBusiness,
@@ -15,106 +23,302 @@ import {
   Plus,
   Sparkles,
   CheckCircle2,
-  CircleDot,
 } from "lucide-react";
 
-const stats = [
-  {
-    title: "Applied Jobs",
-    value: "12",
-    description: "Jobs you've applied to",
-    icon: FileText,
-    path: "/candidate/applications",
-    color: "bg-blue-100 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400",
-  },
-  {
-    title: "Shortlisted",
-    value: "04",
-    description: "Applications shortlisted",
-    icon: CheckCircle2,
-    path: "/candidate/applications",
-    color:
-      "bg-green-100 text-green-600 dark:bg-green-500/10 dark:text-green-400",
-  },
-  {
-    title: "Saved Jobs",
-    value: "08",
-    description: "Jobs saved for later",
-    icon: Bookmark,
-    path: "/candidate/saved-jobs",
-    color:
-      "bg-purple-100 text-purple-600 dark:bg-purple-500/10 dark:text-purple-400",
-  },
-  {
-    title: "Profile Views",
-    value: "24",
-    description: "Recruiter profile views",
-    icon: UserRound,
-    path: "/candidate/profile",
-    color:
-      "bg-orange-100 text-orange-600 dark:bg-orange-500/10 dark:text-orange-400",
-  },
-];
+// Format dates consistently
+const formatDate = (date) => {
+  if (!date) return "Date unavailable";
 
-const applications = [
-  {
-    id: 1,
-    company: "TechNova Solutions",
-    position: "Frontend React Developer",
-    location: "Lahore, Pakistan",
-    date: "Dec 05, 2026",
-    status: "Under Review",
-    statusStyle:
-      "bg-yellow-100 text-yellow-700 dark:bg-yellow-500/10 dark:text-yellow-400",
-    icon: "T",
-  },
-  {
-    id: 2,
-    company: "Digital Sphere",
-    position: "MERN Stack Developer",
-    location: "Islamabad, Pakistan",
-    date: "Dec 03, 2026",
-    status: "Shortlisted",
-    statusStyle:
+  return new Date(date).toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  });
+};
+
+// Generate application status styling
+const getStatusStyle = (status) => {
+  const normalizedStatus = status?.toLowerCase().replace(/[\s-]+/g, "_");
+
+  const styles = {
+    shortlisted:
       "bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-400",
-    icon: "D",
-  },
-  {
-    id: 3,
-    company: "CodeCraft",
-    position: "Junior Backend Developer",
-    location: "Remote",
-    date: "Nov 29, 2026",
-    status: "Pending",
-    statusStyle:
-      "bg-blue-100 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400",
-    icon: "C",
-  },
-];
+    accepted:
+      "bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-400",
+    rejected: "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-400",
+    pending: "bg-blue-100 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400",
+    under_review:
+      "bg-yellow-100 text-yellow-700 dark:bg-yellow-500/10 dark:text-yellow-400",
+    reviewing:
+      "bg-yellow-100 text-yellow-700 dark:bg-yellow-500/10 dark:text-yellow-400",
+  };
+
+  return (
+    styles[normalizedStatus] ||
+    "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
+  );
+};
+
+// Make database status values readable
+const formatStatus = (status) => {
+  if (!status) return "Pending";
+
+  return status
+    .replace(/[_-]/g, " ")
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+};
+
+// Calculate profile completion using actual profile data
+const calculateProfileCompletion = (profile) => {
+  if (!profile) return 0;
+
+  const fields = [
+    profile.full_name,
+    profile.email,
+    profile.phone,
+    profile.headline,
+    profile.bio,
+    profile.skills,
+    profile.resume_url,
+    profile.location,
+    profile.education,
+    profile.institution,
+    profile.experience,
+  ];
+
+  const completedFields = fields.filter((value) => {
+    if (Array.isArray(value)) return value.length > 0;
+
+    if (typeof value === "string") return value.trim().length > 0;
+
+    return Boolean(value);
+  }).length;
+
+  return Math.round((completedFields / fields.length) * 100);
+};
+
+// Normalize candidate and job skills
+const normalizeSkills = (skills) => {
+  if (!skills) return [];
+
+  const skillList = Array.isArray(skills)
+    ? skills
+    : typeof skills === "string"
+      ? skills.split(",")
+      : [];
+
+  return skillList
+    .map((skill) => String(skill).trim().toLowerCase())
+    .filter(Boolean);
+};
+
+// Generate skill-based job recommendations
+const getRecommendedJobs = (jobs, applications, profile) => {
+  const appliedJobIds = new Set(
+    applications.map((application) => application.job_id),
+  );
+
+  const candidateSkills = normalizeSkills(profile?.skills);
+
+  return jobs
+    .filter((job) => !appliedJobIds.has(job.id))
+    .map((job) => {
+      const jobSkills = normalizeSkills(job.skills);
+
+      const searchableContent = [job.title, job.category, job.description]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+      const matchingSkills = candidateSkills.filter(
+        (skill) =>
+          jobSkills.includes(skill) || searchableContent.includes(skill),
+      );
+
+      return {
+        ...job,
+        matchScore: matchingSkills.length,
+      };
+    })
+    .sort((a, b) => {
+      if (b.matchScore !== a.matchScore) {
+        return b.matchScore - a.matchScore;
+      }
+
+      return (
+        new Date(b.created_at || 0).getTime() -
+        new Date(a.created_at || 0).getTime()
+      );
+    })
+    .slice(0, 3);
+};
 
 function CandidateDashboard() {
-  const { toggleSavedJob, isJobSaved } = useSavedJobs();
+  const {
+    savedJobs,
+    loading: savedJobsLoading,
+    toggleSavedJob,
+    isJobSaved,
+  } = useSavedJobs();
 
+  const [profile, setProfile] = useState(null);
+  const [applications, setApplications] = useState([]);
   const [recommendedJobs, setRecommendedJobs] = useState([]);
+
+  const [appliedCount, setAppliedCount] = useState(0);
+  const [shortlistedCount, setShortlistedCount] = useState(0);
+
+  const [dashboardLoading, setDashboardLoading] = useState(true);
   const [jobsLoading, setJobsLoading] = useState(true);
 
+  const profileCompletion = calculateProfileCompletion(profile);
+
   useEffect(() => {
-    const loadRecommendedJobs = async () => {
+    let isMounted = true;
+
+    const loadDashboard = async () => {
+      setDashboardLoading(true);
+      setJobsLoading(true);
+
       try {
-        setJobsLoading(true);
+        const results = await Promise.allSettled([
+          getMyApplications(),
+          getMyApplicationCount(),
+          getMyShortlistedCount(),
+          getMyProfile(),
+          getAllJobs(),
+        ]);
 
-        const data = await getAllJobs();
+        if (!isMounted) return;
 
-        setRecommendedJobs(data.slice(0, 3));
+        const [
+          applicationsResult,
+          appliedCountResult,
+          shortlistedResult,
+          profileResult,
+          jobsResult,
+        ] = results;
+
+        // Applications
+        let candidateApplications = [];
+
+        if (applicationsResult.status === "fulfilled") {
+          candidateApplications = applicationsResult.value || [];
+
+          setApplications(candidateApplications);
+        } else {
+          console.error("Applications Error:", applicationsResult.reason);
+          setApplications([]);
+        }
+
+        // Applied jobs count
+        if (appliedCountResult.status === "fulfilled") {
+          setAppliedCount(appliedCountResult.value ?? 0);
+        } else {
+          console.error("Applied Jobs Count Error:", appliedCountResult.reason);
+
+          setAppliedCount(candidateApplications.length);
+        }
+
+        // Shortlisted count
+        if (shortlistedResult.status === "fulfilled") {
+          setShortlistedCount(shortlistedResult.value ?? 0);
+        } else {
+          console.error("Shortlisted Count Error:", shortlistedResult.reason);
+
+          setShortlistedCount(
+            candidateApplications.filter(
+              (application) =>
+                application.status?.toLowerCase() === "shortlisted",
+            ).length,
+          );
+        }
+
+        // Candidate profile
+        let candidateProfile = null;
+
+        if (profileResult.status === "fulfilled") {
+          const profileData = profileResult.value;
+
+          candidateProfile = profileData?.profile ?? profileData;
+
+          setProfile(candidateProfile);
+        } else {
+          console.error("Profile Error:", profileResult.reason);
+          setProfile(null);
+        }
+
+        // Available jobs and recommendations
+        if (jobsResult.status === "fulfilled") {
+          const jobs = jobsResult.value || [];
+
+          const recommendations = getRecommendedJobs(
+            jobs,
+            candidateApplications,
+            candidateProfile,
+          );
+
+          setRecommendedJobs(recommendations);
+        } else {
+          console.error("Jobs Error:", jobsResult.reason);
+          setRecommendedJobs([]);
+        }
       } catch (error) {
-        console.error("Recommended Jobs Error:", error.message);
+        console.error("Dashboard Error:", error.message);
       } finally {
-        setJobsLoading(false);
+        if (isMounted) {
+          setDashboardLoading(false);
+          setJobsLoading(false);
+        }
       }
     };
 
-    loadRecommendedJobs();
+    loadDashboard();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
+
+  // Save or remove recommended jobs
+  const handleToggleSavedJob = async (job) => {
+    try {
+      await toggleSavedJob(job);
+    } catch (error) {
+      console.error("Unable to update saved job:", error.message);
+    }
+  };
+
+  const stats = [
+    {
+      title: "Applied Jobs",
+      value: dashboardLoading ? "..." : appliedCount,
+      description: "Jobs you've applied to",
+      icon: FileText,
+      path: "/candidate/applications",
+      color: "bg-blue-100 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400",
+    },
+    {
+      title: "Shortlisted",
+      value: dashboardLoading ? "..." : shortlistedCount,
+      description: "Applications shortlisted",
+      icon: CheckCircle2,
+      path: "/candidate/applications",
+      color:
+        "bg-green-100 text-green-600 dark:bg-green-500/10 dark:text-green-400",
+    },
+    {
+      title: "Saved Jobs",
+      value: savedJobsLoading ? "..." : savedJobs.length,
+      description: "Jobs saved for later",
+      icon: Bookmark,
+      path: "/candidate/saved-jobs",
+      color:
+        "bg-purple-100 text-purple-600 dark:bg-purple-500/10 dark:text-purple-400",
+    },
+  ];
+
+  const candidateName = profile?.full_name?.trim()?.split(" ")[0] || "there";
 
   return (
     <div className="space-y-8">
@@ -126,7 +330,7 @@ function CandidateDashboard() {
           </p>
 
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-            Welcome back!
+            Welcome back, {candidateName}!
           </h1>
 
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
@@ -144,7 +348,7 @@ function CandidateDashboard() {
       </section>
 
       {/* Statistics */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {stats.map((stat) => {
           const Icon = stat.icon;
 
@@ -206,7 +410,7 @@ function CandidateDashboard() {
             to="/candidate/profile"
             className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400"
           >
-            Complete Profile
+            {profileCompletion === 100 ? "View Profile" : "Complete Profile"}
             <ArrowUpRight size={17} />
           </Link>
         </div>
@@ -216,11 +420,24 @@ function CandidateDashboard() {
             <span className="text-slate-600 dark:text-slate-400">
               Profile completion
             </span>
-            <span className="text-blue-600 dark:text-blue-400">65%</span>
+
+            <span className="text-blue-600 dark:text-blue-400">
+              {dashboardLoading ? "..." : `${profileCompletion}%`}
+            </span>
           </div>
 
-          <div className="h-2 overflow-hidden rounded-full bg-blue-100 dark:bg-slate-800">
-            <div className="h-full w-[65%] rounded-full bg-blue-600" />
+          <div
+            className="h-2 overflow-hidden rounded-full bg-blue-100 dark:bg-slate-800"
+            role="progressbar"
+            aria-valuenow={profileCompletion}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Profile completion"
+          >
+            <div
+              className="h-full rounded-full bg-blue-600 transition-all duration-500"
+              style={{ width: `${profileCompletion}%` }}
+            />
           </div>
         </div>
       </section>
@@ -232,6 +449,7 @@ function CandidateDashboard() {
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
               Recent Applications
             </h2>
+
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               Track the progress of your applications.
             </p>
@@ -247,46 +465,84 @@ function CandidateDashboard() {
         </div>
 
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
-          {applications.map((application) => (
-            <div
-              key={application.id}
-              className="flex flex-col justify-between gap-4 p-5 transition hover:bg-slate-50 dark:hover:bg-slate-800/40 sm:flex-row sm:items-center"
-            >
-              <div className="flex items-center gap-4">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-lg font-bold text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
-                  {application.icon}
-                </div>
+          {dashboardLoading ? (
+            <p className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              Loading your applications...
+            </p>
+          ) : applications.length === 0 ? (
+            <div className="p-8 text-center">
+              <FileText size={30} className="mx-auto mb-3 text-slate-400" />
 
-                <div>
-                  <h3 className="font-semibold text-slate-900 dark:text-white">
-                    {application.position}
-                  </h3>
+              <p className="font-semibold text-slate-700 dark:text-slate-200">
+                No applications yet
+              </p>
 
-                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                    {application.company}
-                  </p>
+              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                Start exploring jobs and submit your first application.
+              </p>
 
-                  <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500 dark:text-slate-400">
-                    <span className="flex items-center gap-1">
-                      <MapPin size={13} />
-                      {application.location}
-                    </span>
-
-                    <span className="flex items-center gap-1">
-                      <Clock3 size={13} />
-                      {application.date}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <span
-                className={`w-fit rounded-full px-3 py-1.5 text-xs font-semibold ${application.statusStyle}`}
+              <Link
+                to="/jobs"
+                className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-blue-600 dark:text-blue-400"
               >
-                {application.status}
-              </span>
+                Explore Jobs
+                <ArrowUpRight size={16} />
+              </Link>
             </div>
-          ))}
+          ) : (
+            applications.slice(0, 3).map((application) => {
+              const job = application.jobs;
+              const company = job?.company_name || "Company";
+              const initials = company
+                .split(" ")
+                .map((word) => word[0])
+                .join("")
+                .slice(0, 2)
+                .toUpperCase();
+
+              return (
+                <Link
+                  key={application.id}
+                  to={`/candidate/applications/${application.id}`}
+                  className="flex flex-col justify-between gap-4 p-5 transition hover:bg-slate-50 dark:hover:bg-slate-800/40 sm:flex-row sm:items-center"
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-lg font-bold text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
+                      {initials || "C"}
+                    </div>
+
+                    <div>
+                      <h3 className="font-semibold text-slate-900 dark:text-white">
+                        {job?.title || "Job title unavailable"}
+                      </h3>
+
+                      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                        {company}
+                      </p>
+
+                      <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="flex items-center gap-1">
+                          <MapPin size={13} />
+                          {job?.location || "Location not specified"}
+                        </span>
+
+                        <span className="flex items-center gap-1">
+                          <Clock3 size={13} />
+                          {formatDate(application.applied_at)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`w-fit rounded-full px-3 py-1.5 text-xs font-semibold ${getStatusStyle(application.status)}`}
+                  >
+                    {formatStatus(application.status)}
+                  </span>
+                </Link>
+              );
+            })
+          )}
         </div>
 
         <div className="border-t border-slate-200 p-4 dark:border-slate-800 sm:hidden">
@@ -309,13 +565,14 @@ function CandidateDashboard() {
                 size={19}
                 className="text-blue-600 dark:text-blue-400"
               />
+
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                 Recommended Jobs
               </h2>
             </div>
 
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Opportunities you might be interested in.
+              Opportunities based on your profile and application history.
             </p>
           </div>
 
@@ -338,12 +595,22 @@ function CandidateDashboard() {
               className="mx-auto mb-3 text-slate-400"
               size={30}
             />
+
             <p className="font-semibold text-slate-700 dark:text-slate-200">
               No recommended jobs available
             </p>
+
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-              Check back when recruiters publish new opportunities.
+              Explore all available opportunities to find your next role.
             </p>
+
+            <Link
+              to="/jobs"
+              className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-blue-600 dark:text-blue-400"
+            >
+              Explore Jobs
+              <ArrowUpRight size={16} />
+            </Link>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -351,7 +618,7 @@ function CandidateDashboard() {
               const company = job.company_name || "Company";
 
               const salary =
-                job.salary_min && job.salary_max
+                job.salary_min != null && job.salary_max != null
                   ? `${job.salary_currency || "PKR"} ${Number(job.salary_min).toLocaleString()} - ${Number(job.salary_max).toLocaleString()}`
                   : "Salary not specified";
 
@@ -361,6 +628,8 @@ function CandidateDashboard() {
                 .join("")
                 .slice(0, 2)
                 .toUpperCase();
+
+              const saved = isJobSaved(job.id);
 
               return (
                 <div
@@ -374,19 +643,18 @@ function CandidateDashboard() {
 
                     <button
                       type="button"
-                      onClick={() => toggleSavedJob(job)}
-                      aria-label={
-                        isJobSaved(job.id) ? "Remove saved job" : "Save job"
-                      }
+                      onClick={() => handleToggleSavedJob(job)}
+                      aria-label={saved ? "Remove saved job" : "Save job"}
+                      aria-pressed={saved}
                       className={`rounded-lg p-2 transition ${
-                        isJobSaved(job.id)
+                        saved
                           ? "bg-blue-100 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400"
                           : "text-slate-400 hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800 dark:hover:text-blue-400"
                       }`}
                     >
                       <Bookmark
                         size={19}
-                        fill={isJobSaved(job.id) ? "currentColor" : "none"}
+                        fill={saved ? "currentColor" : "none"}
                       />
                     </button>
                   </div>
@@ -407,7 +675,7 @@ function CandidateDashboard() {
 
                     <p className="flex items-center gap-2">
                       <BriefcaseBusiness size={14} />
-                      {job.job_type || "Full-time"}
+                      {job.job_type || "Job type not specified"}
                     </p>
 
                     <p className="flex items-center gap-2">
