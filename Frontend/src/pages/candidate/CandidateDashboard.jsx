@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { getAllJobs } from "../../services/jobService";
 import { useSavedJobs } from "../../context/SavedJobsContext";
 import {
   ArrowUpRight,
@@ -90,38 +92,30 @@ const applications = [
   },
 ];
 
-const recommendedJobs = [
-  {
-    id: 1,
-    title: "React Developer",
-    company: "NextGen Technologies",
-    location: "Lahore, Pakistan",
-    type: "Full-time",
-    salary: "PKR 60k - 90k",
-    icon: "N",
-  },
-  {
-    id: 2,
-    title: "MERN Stack Developer",
-    company: "Digital Solutions",
-    location: "Remote",
-    type: "Remote",
-    salary: "PKR 80k - 120k",
-    icon: "D",
-  },
-  {
-    id: 3,
-    title: "Frontend Developer Intern",
-    company: "Creative Minds",
-    location: "Islamabad, Pakistan",
-    type: "Internship",
-    salary: "PKR 25k - 40k",
-    icon: "C",
-  },
-];
-
 function CandidateDashboard() {
   const { toggleSavedJob, isJobSaved } = useSavedJobs();
+
+  const [recommendedJobs, setRecommendedJobs] = useState([]);
+  const [jobsLoading, setJobsLoading] = useState(true);
+
+  useEffect(() => {
+    const loadRecommendedJobs = async () => {
+      try {
+        setJobsLoading(true);
+
+        const data = await getAllJobs();
+
+        setRecommendedJobs(data.slice(0, 3));
+      } catch (error) {
+        console.error("Recommended Jobs Error:", error.message);
+      } finally {
+        setJobsLoading(false);
+      }
+    };
+
+    loadRecommendedJobs();
+  }, []);
+
   return (
     <div className="space-y-8">
       {/* Welcome Section */}
@@ -334,71 +328,106 @@ function CandidateDashboard() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          {recommendedJobs.map((job) => (
-            <div
-              key={job.id}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-lg font-bold text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
-                  {job.icon}
-                </div>
+        {jobsLoading ? (
+          <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+            Loading recommended jobs...
+          </p>
+        ) : recommendedJobs.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
+            <BriefcaseBusiness
+              className="mx-auto mb-3 text-slate-400"
+              size={30}
+            />
+            <p className="font-semibold text-slate-700 dark:text-slate-200">
+              No recommended jobs available
+            </p>
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+              Check back when recruiters publish new opportunities.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            {recommendedJobs.map((job) => {
+              const company = job.company_name || "Company";
 
-                <button
-                  type="button"
-                  onClick={() => toggleSavedJob(job)}
-                  aria-label={
-                    isJobSaved(job.id) ? "Remove saved job" : "Save job"
-                  }
-                  className={`rounded-lg p-2 transition ${
-                    isJobSaved(job.id)
-                      ? "bg-blue-100 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400"
-                      : "text-slate-400 hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800 dark:hover:text-blue-400"
-                  }`}
+              const salary =
+                job.salary_min && job.salary_max
+                  ? `${job.salary_currency || "PKR"} ${Number(job.salary_min).toLocaleString()} - ${Number(job.salary_max).toLocaleString()}`
+                  : "Salary not specified";
+
+              const initials = company
+                .split(" ")
+                .map((word) => word[0])
+                .join("")
+                .slice(0, 2)
+                .toUpperCase();
+
+              return (
+                <div
+                  key={job.id}
+                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
                 >
-                  <Bookmark
-                    size={19}
-                    fill={isJobSaved(job.id) ? "currentColor" : "none"}
-                  />
-                </button>
-              </div>
+                  <div className="flex items-start justify-between">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-lg font-bold text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
+                      {initials}
+                    </div>
 
-              <h3 className="mt-4 font-bold text-slate-900 dark:text-white">
-                {job.title}
-              </h3>
+                    <button
+                      type="button"
+                      onClick={() => toggleSavedJob(job)}
+                      aria-label={
+                        isJobSaved(job.id) ? "Remove saved job" : "Save job"
+                      }
+                      className={`rounded-lg p-2 transition ${
+                        isJobSaved(job.id)
+                          ? "bg-blue-100 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400"
+                          : "text-slate-400 hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800 dark:hover:text-blue-400"
+                      }`}
+                    >
+                      <Bookmark
+                        size={19}
+                        fill={isJobSaved(job.id) ? "currentColor" : "none"}
+                      />
+                    </button>
+                  </div>
 
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                {job.company}
-              </p>
+                  <h3 className="mt-4 font-bold text-slate-900 dark:text-white">
+                    {job.title}
+                  </h3>
 
-              <div className="mt-4 space-y-2 text-xs text-slate-500 dark:text-slate-400">
-                <p className="flex items-center gap-2">
-                  <MapPin size={14} />
-                  {job.location}
-                </p>
+                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                    {company}
+                  </p>
 
-                <p className="flex items-center gap-2">
-                  <BriefcaseBusiness size={14} />
-                  {job.type}
-                </p>
+                  <div className="mt-4 space-y-2 text-xs text-slate-500 dark:text-slate-400">
+                    <p className="flex items-center gap-2">
+                      <MapPin size={14} />
+                      {job.location || "Location not specified"}
+                    </p>
 
-                <p className="flex items-center gap-2">
-                  <Building2 size={14} />
-                  {job.salary}
-                </p>
-              </div>
+                    <p className="flex items-center gap-2">
+                      <BriefcaseBusiness size={14} />
+                      {job.job_type || "Full-time"}
+                    </p>
 
-              <Link
-                to="/jobs"
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-blue-600 px-4 py-2.5 text-sm font-semibold text-blue-600 transition hover:bg-blue-600 hover:text-white dark:text-blue-400 dark:hover:text-white"
-              >
-                View Job
-                <ArrowUpRight size={16} />
-              </Link>
-            </div>
-          ))}
-        </div>
+                    <p className="flex items-center gap-2">
+                      <Building2 size={14} />
+                      {salary}
+                    </p>
+                  </div>
+
+                  <Link
+                    to={`/jobs/${job.id}`}
+                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-blue-600 px-4 py-2.5 text-sm font-semibold text-blue-600 transition hover:bg-blue-600 hover:text-white dark:text-blue-400 dark:hover:text-white"
+                  >
+                    View Job
+                    <ArrowUpRight size={16} />
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Quick Actions */}

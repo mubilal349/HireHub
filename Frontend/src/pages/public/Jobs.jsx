@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSavedJobs } from "../../context/SavedJobsContext";
+import { getAllJobs } from "../../services/jobService";
 import {
   Search,
   MapPin,
@@ -14,86 +16,31 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import Container from "../../components/layout/Container";
 
-const jobsData = [
-  {
-    id: 1,
-    title: "Frontend React Developer",
-    company: "TechNova Solutions",
-    location: "Lahore, Pakistan",
-    type: "Full-time",
-    salary: "PKR 80K - 120K",
-    category: "Development",
-    posted: "2 days ago",
-    description:
-      "Build modern, responsive user interfaces using React, JavaScript, and Tailwind CSS.",
-    initials: "TN",
-  },
-  {
-    id: 2,
-    title: "MERN Stack Developer",
-    company: "Digital Sphere",
-    location: "Islamabad, Pakistan",
-    type: "Remote",
-    salary: "PKR 100K - 150K",
-    category: "Development",
-    posted: "1 day ago",
-    description:
-      "Develop full-stack web applications using MongoDB, Express, React, and Node.js.",
-    initials: "DS",
-  },
-  {
-    id: 3,
-    title: "UI/UX Designer",
-    company: "Creative Minds",
-    location: "Karachi, Pakistan",
-    type: "Full-time",
-    salary: "PKR 70K - 110K",
-    category: "Design",
-    posted: "3 days ago",
-    description:
-      "Create intuitive digital experiences and beautiful interfaces using Figma.",
-    initials: "CM",
-  },
-  {
-    id: 4,
-    title: "Backend Node.js Developer",
-    company: "CodeCraft Technologies",
-    location: "Remote",
-    type: "Contract",
-    salary: "PKR 90K - 140K",
-    category: "Development",
-    posted: "4 days ago",
-    description:
-      "Design REST APIs, implement backend services, and work with MongoDB databases.",
-    initials: "CC",
-  },
-  {
-    id: 5,
-    title: "Digital Marketing Specialist",
-    company: "Growth Avenue",
-    location: "Lahore, Pakistan",
-    type: "Part-time",
-    salary: "PKR 50K - 80K",
-    category: "Marketing",
-    posted: "5 days ago",
-    description:
-      "Manage digital campaigns, social media platforms, and marketing strategies.",
-    initials: "GA",
-  },
-  {
-    id: 6,
-    title: "Junior Python Developer",
-    company: "NextGen Software",
-    location: "Islamabad, Pakistan",
-    type: "Full-time",
-    salary: "PKR 60K - 90K",
-    category: "Development",
-    posted: "1 week ago",
-    description:
-      "Work on Python applications, backend development, and API integrations.",
-    initials: "NG",
-  },
-];
+const formatJob = (job) => {
+  const company = job.company_name || "Company";
+
+  const salary =
+    job.salary_min && job.salary_max
+      ? `${job.salary_currency || "PKR"} ${Number(job.salary_min).toLocaleString()} - ${Number(job.salary_max).toLocaleString()}`
+      : job.salary_min
+        ? `${job.salary_currency || "PKR"} ${Number(job.salary_min).toLocaleString()}+`
+        : "Salary not specified";
+
+  return {
+    ...job,
+    company,
+    type: job.job_type || "Full-time",
+    salary,
+    category: job.category || "Other",
+    posted: "Recently posted",
+    initials: company
+      .split(" ")
+      .map((word) => word[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase(),
+  };
+};
 
 const categories = [
   "All Jobs",
@@ -125,7 +72,31 @@ function Job() {
     return categories.includes(category) ? category : "All Jobs";
   });
   const [activeType, setActiveType] = useState("All Types");
-  const [savedJobs, setSavedJobs] = useState([]);
+  const [jobsData, setJobsData] = useState([]);
+  const [jobsLoading, setJobsLoading] = useState(true);
+  const [jobsError, setJobsError] = useState("");
+
+  const { toggleSavedJob, isJobSaved } = useSavedJobs();
+
+  useEffect(() => {
+    const loadJobs = async () => {
+      try {
+        setJobsLoading(true);
+        setJobsError("");
+
+        const data = await getAllJobs();
+
+        setJobsData(data.map(formatJob));
+      } catch (error) {
+        console.error("Jobs Fetch Error:", error);
+        setJobsError(error.message || "Unable to load jobs.");
+      } finally {
+        setJobsLoading(false);
+      }
+    };
+
+    loadJobs();
+  }, []);
 
   const filteredJobs = jobsData.filter((job) => {
     const searchText = keyword.toLowerCase().trim();
@@ -152,13 +123,6 @@ function Job() {
 
     return matchesKeyword && matchesLocation && matchesCategory && matchesType;
   });
-  const toggleSavedJob = (id) => {
-    setSavedJobs((previous) =>
-      previous.includes(id)
-        ? previous.filter((jobId) => jobId !== id)
-        : [...previous, id],
-    );
-  };
 
   const resetFilters = () => {
     setKeyword("");
@@ -306,23 +270,19 @@ function Job() {
 
                       <button
                         type="button"
-                        onClick={() => toggleSavedJob(job.id)}
+                        onClick={() => toggleSavedJob(job)}
                         aria-label={
-                          savedJobs.includes(job.id)
-                            ? "Remove saved job"
-                            : "Save job"
+                          isJobSaved(job.id) ? "Remove saved job" : "Save job"
                         }
                         className={`flex h-10 w-10 items-center justify-center rounded-xl border transition ${
-                          savedJobs.includes(job.id)
+                          isJobSaved(job.id)
                             ? "border-blue-200 bg-blue-50 text-blue-600 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-400"
                             : "border-slate-200 text-slate-500 hover:border-blue-200 hover:text-blue-600 dark:border-slate-700 dark:text-slate-400 dark:hover:text-blue-400"
                         }`}
                       >
                         <Bookmark
                           size={19}
-                          fill={
-                            savedJobs.includes(job.id) ? "currentColor" : "none"
-                          }
+                          fill={isJobSaved(job.id) ? "currentColor" : "none"}
                         />
                       </button>
                     </div>

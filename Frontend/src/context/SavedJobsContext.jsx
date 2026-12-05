@@ -1,64 +1,115 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
+import {
+  getMySavedJobs,
+  saveJob as saveJobToSupabase,
+  removeSavedJob as removeJobFromSupabase,
+} from "../services/savedJobService";
+
+import { supabase } from "../lib/supabase";
+
 const SavedJobsContext = createContext(null);
 
-const STORAGE_KEY = "hirehub-saved-jobs";
-
 export function SavedJobsProvider({ children }) {
-  const [savedJobs, setSavedJobs] = useState(() => {
+  const [savedJobs, setSavedJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  // Load saved jobs from Supabase
+  const loadSavedJobs = async () => {
     try {
-      const storedJobs = localStorage.getItem(STORAGE_KEY);
-      return storedJobs ? JSON.parse(storedJobs) : [];
-    } catch (error) {
-      console.error("Error loading saved jobs:", error);
-      return [];
-    }
-  });
+      setLoading(true);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedJobs));
-    } catch (error) {
-      console.error("Error saving jobs:", error);
-    }
-  }, [savedJobs]);
+      const data = await getMySavedJobs();
 
-  const toggleSavedJob = (job) => {
-    setSavedJobs((previousJobs) => {
-      const alreadySaved = previousJobs.some(
-        (savedJob) => savedJob.id === job.id,
-      );
-
-      if (alreadySaved) {
-        return previousJobs.filter((savedJob) => savedJob.id !== job.id);
-      }
-
-      return [
-        ...previousJobs,
-        {
-          ...job,
-          savedDate: new Date().toLocaleDateString("en-US", {
+      const formattedJobs = data
+        .filter((item) => item.jobs)
+        .map((item) => ({
+          ...item.jobs,
+          savedDate: new Date(item.saved_at).toLocaleDateString("en-US", {
             month: "short",
             day: "2-digit",
             year: "numeric",
           }),
-        },
-      ];
+        }));
+
+      setSavedJobs(formattedJobs);
+    } catch (error) {
+      console.error("Error loading saved jobs:", error.message);
+      setSavedJobs([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Load jobs when the provider mounts and when auth changes
+  useEffect(() => {
+    loadSavedJobs();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
+      setTimeout(() => {
+        loadSavedJobs();
+      }, 0);
     });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  // Save or remove a job
+  const toggleSavedJob = async (job) => {
+    try {
+      const alreadySaved = savedJobs.some((savedJob) => savedJob.id === job.id);
+
+      if (alreadySaved) {
+        await removeJobFromSupabase(job.id);
+
+        setSavedJobs((previousJobs) =>
+          previousJobs.filter((savedJob) => savedJob.id !== job.id),
+        );
+      } else {
+        await saveJobToSupabase(job.id);
+
+        setSavedJobs((previousJobs) => [
+          ...previousJobs,
+          {
+            ...job,
+            savedDate: new Date().toLocaleDateString("en-US", {
+              month: "short",
+              day: "2-digit",
+              year: "numeric",
+            }),
+          },
+        ]);
+      }
+    } catch (error) {
+      console.error("Error updating saved job:", error.message);
+      throw error;
+    }
   };
 
-  const removeSavedJob = (jobId) => {
-    setSavedJobs((previousJobs) =>
-      previousJobs.filter((job) => job.id !== jobId),
-    );
+  // Remove a saved job
+  const removeSavedJob = async (jobId) => {
+    try {
+      await removeJobFromSupabase(jobId);
+
+      setSavedJobs((previousJobs) =>
+        previousJobs.filter((job) => job.id !== jobId),
+      );
+    } catch (error) {
+      console.error("Error removing saved job:", error.message);
+      throw error;
+    }
   };
 
+  // Check whether a job is saved
   const isJobSaved = (jobId) => savedJobs.some((job) => job.id === jobId);
 
   return (
     <SavedJobsContext.Provider
       value={{
         savedJobs,
+        loading,
         toggleSavedJob,
         removeSavedJob,
         isJobSaved,
