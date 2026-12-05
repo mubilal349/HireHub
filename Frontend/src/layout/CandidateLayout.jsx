@@ -12,6 +12,7 @@ import {
   Menu,
   X,
   Bell,
+  CheckCheck,
 } from "lucide-react";
 
 import ThemeToggle from "../components/common/ThemeToggle";
@@ -24,8 +25,10 @@ function CandidateLayout() {
 
   const candidateName =
     user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Candidate";
+
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
 
   const navigate = useNavigate();
 
@@ -78,6 +81,29 @@ function CandidateLayout() {
       unread: true,
     },
   ]);
+
+  const unreadCount = notifications.filter(
+    (notification) => notification.unread,
+  ).length;
+
+  const markAsRead = (id) => {
+    setNotifications((previous) =>
+      previous.map((notification) =>
+        notification.id === id
+          ? { ...notification, unread: false }
+          : notification,
+      ),
+    );
+  };
+
+  const markAllAsRead = () => {
+    setNotifications((previous) =>
+      previous.map((notification) => ({
+        ...notification,
+        unread: false,
+      })),
+    );
+  };
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -198,6 +224,7 @@ function CandidateLayout() {
                   {candidateName}
                 </span>
               </p>
+
               <p className="hidden text-xs text-slate-400 sm:block">
                 Manage your career journey
               </p>
@@ -205,15 +232,135 @@ function CandidateLayout() {
           </div>
 
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              aria-label="Notifications"
-              className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              <Bell size={20} />
+            {/* Notifications */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsNotificationOpen((previous) => !previous)}
+                aria-label="Notifications"
+                aria-expanded={isNotificationOpen}
+                aria-haspopup="true"
+                className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <Bell size={20} />
 
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" />
-            </button>
+                {unreadCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-red-500 px-1 text-[10px] font-bold text-white dark:border-slate-900">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Notification Dropdown */}
+              {isNotificationOpen && (
+                <div className="absolute right-0 top-full z-50 mt-3 w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900">
+                  {/* Dropdown Header */}
+                  <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                    <div>
+                      <h3 className="font-bold text-slate-900 dark:text-white">
+                        Notifications
+                      </h3>
+
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        {unreadCount > 0
+                          ? `You have ${unreadCount} unread notifications`
+                          : "You're all caught up!"}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={markAllAsRead}
+                      disabled={unreadCount === 0}
+                      className="flex items-center gap-1.5 text-xs font-semibold text-blue-600 transition hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40 dark:text-blue-400 dark:hover:text-blue-300"
+                    >
+                      <CheckCheck size={15} />
+                      Mark all read
+                    </button>
+                  </div>
+
+                  {/* Notification List */}
+                  <div className="max-h-96 overflow-y-auto">
+                    {notifications.length > 0 ? (
+                      notifications.map((notification) => (
+                        <div
+                          key={notification.id}
+                          className={`border-b border-slate-100 px-5 py-4 last:border-0 dark:border-slate-800 ${
+                            notification.unread
+                              ? "bg-blue-50/60 dark:bg-blue-500/5"
+                              : "bg-white dark:bg-slate-900"
+                          }`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
+                              <Bell size={17} />
+                            </div>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <h4 className="text-sm font-bold text-slate-800 dark:text-white">
+                                  {notification.title}
+                                </h4>
+
+                                {notification.unread && (
+                                  <span className="h-2 w-2 shrink-0 rounded-full bg-blue-600" />
+                                )}
+                              </div>
+
+                              <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">
+                                {notification.message}
+                              </p>
+
+                              <div className="mt-2 flex items-center justify-between gap-2">
+                                <span className="text-[11px] text-slate-400">
+                                  {notification.time}
+                                </span>
+
+                                {notification.unread && (
+                                  <button
+                                    type="button"
+                                    onClick={() => markAsRead(notification.id)}
+                                    className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400"
+                                  >
+                                    Mark as read
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="px-5 py-10 text-center">
+                        <Bell
+                          size={30}
+                          className="mx-auto text-slate-300 dark:text-slate-600"
+                        />
+
+                        <p className="mt-3 text-sm font-semibold text-slate-700 dark:text-slate-300">
+                          No notifications yet
+                        </p>
+
+                        <p className="mt-1 text-xs text-slate-400">
+                          We'll notify you when something happens.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Dropdown Footer */}
+                  <div className="border-t border-slate-100 bg-slate-50 px-5 py-3 text-center dark:border-slate-800 dark:bg-slate-800/50">
+                    <button
+                      type="button"
+                      onClick={() => setIsNotificationOpen(false)}
+                      className="text-xs font-semibold text-slate-600 transition hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400"
+                    >
+                      Close notifications
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <ThemeToggle />
           </div>
@@ -223,6 +370,7 @@ function CandidateLayout() {
         <main className="mx-auto w-full max-w-7xl p-4 sm:p-8">
           <Outlet />
         </main>
+
         <BackToTop />
       </div>
     </div>
