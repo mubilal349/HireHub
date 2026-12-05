@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
 import {
   UserRound,
   Mail,
@@ -11,35 +12,106 @@ import {
   Save,
   Plus,
   X,
+  Camera,
+  Trash2,
+  Upload,
 } from "lucide-react";
 
+import {
+  getMyProfile,
+  updateMyProfile,
+  uploadProfileAvatar,
+  removeProfileAvatar,
+} from "../../services/profileService";
+
 function Profile() {
+  const fileInputRef = useRef(null);
+
   const [isEditing, setIsEditing] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isAvatarLoading, setIsAvatarLoading] = useState(false);
+
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const [profile, setProfile] = useState({
-    fullName: "Candidate Name",
-    email: "candidate@example.com",
-    phone: "+92 300 1234567",
-    location: "Lahore, Pakistan",
-    headline: "Full Stack Web Developer",
-    about:
-      "Passionate web developer interested in building modern, responsive, and user-friendly web applications.",
-    education: "Bachelor's Degree",
-    institution: "University Name",
-    experience: "Fresh Graduate",
+    fullName: "",
+    email: "",
+    phone: "",
+    location: "",
+    headline: "",
+    about: "",
+    education: "",
+    institution: "",
+    experience: "",
   });
 
-  const [skills, setSkills] = useState([
-    "React",
-    "JavaScript",
-    "Node.js",
-    "Express.js",
-    "MongoDB",
-    "Tailwind CSS",
-  ]);
+  const [savedProfile, setSavedProfile] = useState(null);
+
+  const [skills, setSkills] = useState([]);
+  const [savedSkills, setSavedSkills] = useState([]);
+
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [selectedAvatar, setSelectedAvatar] = useState(null);
+  const [avatarPreview, setAvatarPreview] = useState("");
 
   const [newSkill, setNewSkill] = useState("");
 
+  // Convert database profile into frontend format
+  const mapProfile = (data) => ({
+    fullName: data.full_name || "",
+    email: data.email || "",
+    phone: data.phone || "",
+    location: data.location || "",
+    headline: data.headline || "",
+    about: data.bio || "",
+    education: data.education || "",
+    institution: data.institution || "",
+    experience: data.experience || "",
+  });
+
+  // Fetch profile from Supabase
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        setIsLoading(true);
+        setError("");
+
+        const data = await getMyProfile();
+
+        const formattedProfile = mapProfile(data);
+
+        const formattedSkills = Array.isArray(data.skills) ? data.skills : [];
+
+        setProfile(formattedProfile);
+        setSavedProfile(formattedProfile);
+
+        setSkills(formattedSkills);
+        setSavedSkills(formattedSkills);
+
+        setAvatarUrl(data.avatar_url || "");
+      } catch (err) {
+        console.error("Profile loading error:", err);
+        setError(err.message || "Unable to load your profile.");
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchProfile();
+  }, []);
+
+  // Release temporary preview URLs
+  useEffect(() => {
+    return () => {
+      if (avatarPreview) {
+        URL.revokeObjectURL(avatarPreview);
+      }
+    };
+  }, [avatarPreview]);
+
+  // Update profile fields
   const updateField = (event) => {
     const { name, value } = event.target;
 
@@ -49,32 +121,214 @@ function Profile() {
     }));
   };
 
-  const addSkill = () => {
-    const skill = newSkill.trim();
+  // Select profile image
+  const handleAvatarSelect = (event) => {
+    const file = event.target.files?.[0];
 
-    if (
-      skill &&
-      !skills.some(
-        (existingSkill) => existingSkill.toLowerCase() === skill.toLowerCase(),
-      )
-    ) {
-      setSkills((previous) => [...previous, skill]);
-      setNewSkill("");
+    if (!file) return;
+
+    setError("");
+    setSuccess("");
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedTypes.includes(file.type)) {
+      setError("Please select a JPG, PNG, or WEBP image.");
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setError("Profile image must be smaller than 2 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+
+    setSelectedAvatar(file);
+    setAvatarPreview(previewUrl);
+  };
+
+  // Upload selected profile image
+  const handleAvatarUpload = async () => {
+    if (!selectedAvatar) return;
+
+    try {
+      setIsAvatarLoading(true);
+      setError("");
+      setSuccess("");
+
+      const uploadedUrl = await uploadProfileAvatar(selectedAvatar);
+
+      setAvatarUrl(uploadedUrl);
+      setSelectedAvatar(null);
+      setAvatarPreview("");
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+
+      setSuccess("Profile image uploaded successfully.");
+    } catch (err) {
+      console.error("Avatar upload error:", err);
+      setError(err.message || "Unable to upload profile image.");
+    } finally {
+      setIsAvatarLoading(false);
     }
   };
 
+  // Cancel selected image preview
+  const handleCancelAvatar = () => {
+    setSelectedAvatar(null);
+    setAvatarPreview("");
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  // Remove existing profile image
+  const handleAvatarRemove = async () => {
+    try {
+      setIsAvatarLoading(true);
+      setError("");
+      setSuccess("");
+
+      await removeProfileAvatar();
+
+      setAvatarUrl("");
+      setSelectedAvatar(null);
+      setAvatarPreview("");
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+
+      setSuccess("Profile image removed successfully.");
+    } catch (err) {
+      console.error("Avatar removal error:", err);
+      setError(err.message || "Unable to remove profile image.");
+    } finally {
+      setIsAvatarLoading(false);
+    }
+  };
+
+  // Add skill
+  const addSkill = () => {
+    const skill = newSkill.trim();
+
+    if (!skill) return;
+
+    if (
+      skills.some(
+        (existingSkill) => existingSkill.toLowerCase() === skill.toLowerCase(),
+      )
+    ) {
+      return;
+    }
+
+    setSkills((previous) => [...previous, skill]);
+    setNewSkill("");
+  };
+
+  // Remove skill
   const removeSkill = (skillToRemove) => {
     setSkills((previous) =>
       previous.filter((skill) => skill !== skillToRemove),
     );
   };
 
-  const handleSave = () => {
+  // Cancel profile editing
+  const handleCancel = () => {
+    setProfile(savedProfile);
+    setSkills(savedSkills);
+
+    setNewSkill("");
     setIsEditing(false);
+
+    setError("");
+    setSuccess("");
+  };
+
+  // Save profile
+  const handleSave = async () => {
+    try {
+      setIsSaving(true);
+      setError("");
+      setSuccess("");
+
+      const updatedData = await updateMyProfile({
+        full_name: profile.fullName.trim(),
+        phone: profile.phone.trim(),
+        location: profile.location.trim(),
+        headline: profile.headline.trim(),
+        bio: profile.about.trim(),
+        education: profile.education.trim(),
+        institution: profile.institution.trim(),
+        experience: profile.experience.trim(),
+        skills,
+      });
+
+      const formattedProfile = mapProfile(updatedData);
+
+      setProfile(formattedProfile);
+      setSavedProfile(formattedProfile);
+
+      const updatedSkills = Array.isArray(updatedData.skills)
+        ? updatedData.skills
+        : [];
+
+      setSkills(updatedSkills);
+      setSavedSkills(updatedSkills);
+
+      setIsEditing(false);
+      setNewSkill("");
+
+      setSuccess("Your profile has been updated successfully.");
+    } catch (err) {
+      console.error("Profile update error:", err);
+      setError(err.message || "Unable to update your profile.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const inputClass =
     "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white";
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[400px] items-center justify-center">
+        <div className="text-center">
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-blue-600 border-t-transparent" />
+
+          <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+            Loading your profile...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error && !savedProfile) {
+    return (
+      <div className="rounded-2xl border border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950/30">
+        <p className="font-semibold text-red-600 dark:text-red-400">
+          Unable to load your profile
+        </p>
+
+        <p className="mt-2 text-sm text-red-500">{error}</p>
+
+        <button
+          onClick={() => window.location.reload()}
+          className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white"
+        >
+          Try Again
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -96,34 +350,121 @@ function Profile() {
 
         <button
           type="button"
+          disabled={isSaving}
           onClick={() => (isEditing ? handleSave() : setIsEditing(true))}
-          className="inline-flex w-fit items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+          className="inline-flex w-fit items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
         >
           {isEditing ? <Save size={17} /> : <Pencil size={17} />}
-          {isEditing ? "Save Changes" : "Edit Profile"}
+
+          {isSaving ? "Saving..." : isEditing ? "Save Changes" : "Edit Profile"}
         </button>
       </section>
 
+      {/* Feedback */}
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-900 dark:bg-green-950/30 dark:text-green-400">
+          {success}
+        </div>
+      )}
+
       {/* Profile Overview */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-blue-100 text-3xl font-bold text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
-            {profile.fullName.charAt(0).toUpperCase()}
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+          {/* Avatar */}
+          <div className="relative h-28 w-28 shrink-0">
+            {avatarPreview || avatarUrl ? (
+              <img
+                src={avatarPreview || avatarUrl}
+                alt="Candidate profile"
+                className="h-28 w-28 rounded-2xl border border-slate-200 object-cover dark:border-slate-700"
+              />
+            ) : (
+              <div className="flex h-28 w-28 items-center justify-center rounded-2xl bg-blue-100 text-4xl font-bold text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
+                {profile.fullName.charAt(0).toUpperCase() || "C"}
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={isAvatarLoading}
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Choose profile image"
+              className="absolute -bottom-2 -right-2 rounded-full border-4 border-white bg-blue-600 p-2 text-white transition hover:bg-blue-700 disabled:opacity-50 dark:border-slate-900"
+            >
+              <Camera size={17} />
+            </button>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleAvatarSelect}
+              className="hidden"
+            />
           </div>
 
-          <div>
+          {/* Candidate Details */}
+          <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-              {profile.fullName}
+              {profile.fullName || "Your Name"}
             </h2>
 
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              {profile.headline}
+              {profile.headline || "Add your professional headline"}
             </p>
 
             <p className="mt-2 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
               <MapPin size={15} />
-              {profile.location}
+              {profile.location || "Add your location"}
             </p>
+
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+              JPG, PNG or WEBP. Maximum file size: 2 MB.
+            </p>
+
+            {/* Avatar Actions */}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {selectedAvatar ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={isAvatarLoading}
+                    onClick={handleAvatarUpload}
+                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    <Upload size={15} />
+                    {isAvatarLoading ? "Uploading..." : "Upload Image"}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isAvatarLoading}
+                    onClick={handleCancelAvatar}
+                    className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                avatarUrl && (
+                  <button
+                    type="button"
+                    disabled={isAvatarLoading}
+                    onClick={handleAvatarRemove}
+                    className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:hover:bg-red-950/30"
+                  >
+                    <Trash2 size={15} />
+                    {isAvatarLoading ? "Removing..." : "Remove Photo"}
+                  </button>
+                )
+              )}
+            </div>
           </div>
         </div>
       </section>
@@ -132,6 +473,7 @@ function Profile() {
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-6 flex items-center gap-3">
           <UserRound className="text-blue-600 dark:text-blue-400" />
+
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">
             Personal Information
           </h2>
@@ -139,26 +481,10 @@ function Profile() {
 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           {[
-            {
-              label: "Full Name",
-              name: "fullName",
-              icon: UserRound,
-            },
-            {
-              label: "Email Address",
-              name: "email",
-              icon: Mail,
-            },
-            {
-              label: "Phone Number",
-              name: "phone",
-              icon: Phone,
-            },
-            {
-              label: "Location",
-              name: "location",
-              icon: MapPin,
-            },
+            { label: "Full Name", name: "fullName", icon: UserRound },
+            { label: "Email Address", name: "email", icon: Mail },
+            { label: "Phone Number", name: "phone", icon: Phone },
+            { label: "Location", name: "location", icon: MapPin },
             {
               label: "Professional Headline",
               name: "headline",
@@ -181,9 +507,10 @@ function Profile() {
 
                   <input
                     name={field.name}
+                    type={field.name === "email" ? "email" : "text"}
                     value={profile[field.name]}
                     onChange={updateField}
-                    disabled={!isEditing}
+                    disabled={!isEditing || field.name === "email"}
                     className={`${inputClass} pl-10 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 dark:disabled:bg-slate-800`}
                   />
                 </div>
@@ -203,7 +530,7 @@ function Profile() {
             value={profile.about}
             onChange={updateField}
             disabled={!isEditing}
-            className={`${inputClass} resize-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 dark:disabled:bg-slate-800`}
+            className={`${inputClass} resize-none disabled:cursor-not-allowed disabled:bg-slate-50 dark:disabled:bg-slate-800`}
           />
         </div>
       </section>
@@ -212,6 +539,7 @@ function Profile() {
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-5 flex items-center gap-3">
           <Code2 className="text-blue-600 dark:text-blue-400" />
+
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">
             Skills
           </h2>
@@ -270,6 +598,7 @@ function Profile() {
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-5 flex items-center gap-3">
           <GraduationCap className="text-blue-600 dark:text-blue-400" />
+
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">
             Education
           </h2>
@@ -310,6 +639,7 @@ function Profile() {
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-5 flex items-center gap-3">
           <BriefcaseBusiness className="text-blue-600 dark:text-blue-400" />
+
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">
             Experience
           </h2>
@@ -330,23 +660,26 @@ function Profile() {
         </div>
       </section>
 
+      {/* Bottom Actions */}
       {isEditing && (
         <div className="flex justify-end gap-3">
           <button
             type="button"
-            onClick={() => setIsEditing(false)}
-            className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            disabled={isSaving}
+            onClick={handleCancel}
+            className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             Cancel
           </button>
 
           <button
             type="button"
+            disabled={isSaving}
             onClick={handleSave}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700"
+            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
           >
             <Save size={17} />
-            Save Changes
+            {isSaving ? "Saving..." : "Save Changes"}
           </button>
         </div>
       )}
