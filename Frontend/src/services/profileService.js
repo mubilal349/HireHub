@@ -220,3 +220,130 @@ export const removeProfileAvatar = async () => {
     );
   }
 };
+
+const RESUME_BUCKET = "candidate-resumes";
+const MAX_RESUME_SIZE = 5 * 1024 * 1024;
+
+// Upload resume and save its path in the candidate profile
+export const uploadCandidateResume = async (file) => {
+  const user = await getAuthenticatedUser();
+
+  if (!file || file.type !== "application/pdf") {
+    throw new Error("Please upload a PDF file.");
+  }
+
+  if (file.size > MAX_RESUME_SIZE) {
+    throw new Error("Resume must be smaller than 5 MB.");
+  }
+
+  // Get the existing resume path
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("resume_url")
+    .eq("id", user.id)
+    .single();
+
+  if (profileError) throw profileError;
+
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const filePath = `${user.id}/${crypto.randomUUID()}-${safeName}`;
+
+  // Upload the new resume
+  const { data, error: uploadError } = await supabase.storage
+    .from(RESUME_BUCKET)
+    .upload(filePath, file, {
+      contentType: "application/pdf",
+      upsert: false,
+    });
+
+  if (uploadError) throw uploadError;
+
+  // Save the new storage path in profiles
+  const { error: updateError } = await supabase
+    .from("profiles")
+    .update({
+      resume_url: data.path,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", user.id);
+
+  if (updateError) {
+    await supabase.storage.from(RESUME_BUCKET).remove([data.path]);
+    throw updateError;
+  }
+
+  // Remove the previous resume after the new one is saved
+  const oldPath = profile.resume_url;
+
+  if (oldPath && oldPath !== data.path) {
+    const { error: deleteError } = await supabase.storage
+      .from(RESUME_BUCKET)
+      .remove([oldPath]);
+
+    if (deleteError) {
+      console.error("Previous resume cleanup failed:", deleteError);
+    }
+  }
+
+  return data.path;
+};
+
+// Generate a temporary URL for viewing/downloading the private resume
+export const getCandidateResumeUrl = async (filePath) => {
+  await getAuthenticatedUser();
+
+  if (!filePath) {
+    throw new Error("No resume has been uploaded.");
+  }
+
+  const { data, error } = await supabase.storage
+    .from(RESUME_BUCKET)
+    .createSignedUrl(filePath, 60 * 10);
+
+  if (error) throw error;
+
+  return data.signedUrl;
+};
+
+// Delete candidate resume
+export const removeCandidateResume = async () => {
+  const user = await getAuthenticatedUser();
+
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("resume_url")
+    .eq("id", user.id)
+    .single();
+
+  if (profileError) throw profileError;
+
+  if (!profile.resume_url) return;
+
+  const filePath = profile.resume_url;
+
+  if (!filePath.startsWith(`${user.id}/`)) {
+    throw new Error("Invalid resume file path.");
+  }
+
+  // Clear the profile reference first
+  const { error: updateError } = await supabase
+    .from("profiles")
+    .update({
+      resume_url: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", user.id);
+
+  if (updateError) throw updateError;
+
+  const { error: deleteError } = await supabase.storage
+    .from(RESUME_BUCKET)
+    .remove([filePath]);
+
+  if (deleteError) {
+    console.error("Resume storage cleanup failed:", deleteError);
+    throw new Error(
+      "Resume was removed from your profile, but storage cleanup failed.",
+    );
+  }
+};

@@ -15,6 +15,9 @@ import {
   Camera,
   Trash2,
   Upload,
+  FileText,
+  Download,
+  Eye,
 } from "lucide-react";
 
 import {
@@ -22,10 +25,19 @@ import {
   updateMyProfile,
   uploadProfileAvatar,
   removeProfileAvatar,
+  uploadCandidateResume,
+  getCandidateResumeUrl,
+  removeCandidateResume,
 } from "../../services/profileService";
 
 function Profile() {
   const fileInputRef = useRef(null);
+
+  const resumeInputRef = useRef(null);
+
+  const [resumePath, setResumePath] = useState("");
+  const [selectedResume, setSelectedResume] = useState(null);
+  const [isResumeLoading, setIsResumeLoading] = useState(false);
 
   const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -91,6 +103,7 @@ function Profile() {
         setSavedSkills(formattedSkills);
 
         setAvatarUrl(data.avatar_url || "");
+        setResumePath(data.resume_url || "");
       } catch (err) {
         console.error("Profile loading error:", err);
         setError(err.message || "Unable to load your profile.");
@@ -211,6 +224,103 @@ function Profile() {
       setError(err.message || "Unable to remove profile image.");
     } finally {
       setIsAvatarLoading(false);
+    }
+  };
+
+  const handleResumeSelect = (event) => {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    setError("");
+    setSuccess("");
+
+    if (file.type !== "application/pdf") {
+      setError("Please select a PDF resume.");
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Resume must be smaller than 5 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    setSelectedResume(file);
+  };
+
+  const handleResumeUpload = async () => {
+    if (!selectedResume) return;
+
+    try {
+      setIsResumeLoading(true);
+      setError("");
+      setSuccess("");
+
+      const uploadedPath = await uploadCandidateResume(selectedResume);
+
+      setResumePath(uploadedPath);
+      setSelectedResume(null);
+
+      if (resumeInputRef.current) {
+        resumeInputRef.current.value = "";
+      }
+
+      setSuccess("Resume uploaded successfully.");
+    } catch (err) {
+      console.error("Resume upload error:", err);
+      setError(err.message || "Unable to upload resume.");
+    } finally {
+      setIsResumeLoading(false);
+    }
+  };
+
+  const handleResumeView = async () => {
+    try {
+      setIsResumeLoading(true);
+      setError("");
+
+      const signedUrl = await getCandidateResumeUrl(resumePath);
+
+      window.open(signedUrl, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      console.error("Resume viewing error:", err);
+      setError(err.message || "Unable to open resume.");
+    } finally {
+      setIsResumeLoading(false);
+    }
+  };
+
+  // HandleResume Hnadler
+
+  const handleResumeRemove = async () => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete your uploaded resume?",
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setIsResumeLoading(true);
+      setError("");
+      setSuccess("");
+
+      await removeCandidateResume();
+
+      setResumePath("");
+      setSelectedResume(null);
+
+      if (resumeInputRef.current) {
+        resumeInputRef.current.value = "";
+      }
+
+      setSuccess("Resume removed successfully.");
+    } catch (err) {
+      console.error("Resume removal error:", err);
+      setError(err.message || "Unable to remove resume.");
+    } finally {
+      setIsResumeLoading(false);
     }
   };
 
@@ -632,6 +742,145 @@ function Profile() {
               className={`${inputClass} disabled:bg-slate-50 dark:disabled:bg-slate-800`}
             />
           </div>
+        </div>
+      </section>
+
+      {/* Resume Management */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-5 flex items-center gap-3">
+          <FileText className="text-blue-600 dark:text-blue-400" />
+
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              Resume Management
+            </h2>
+
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Upload and manage your professional resume.
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-dashed border-slate-300 p-5 dark:border-slate-700">
+          <input
+            ref={resumeInputRef}
+            type="file"
+            accept=".pdf,application/pdf"
+            onChange={handleResumeSelect}
+            className="hidden"
+          />
+
+          {resumePath ? (
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="rounded-xl bg-blue-50 p-3 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
+                  <FileText size={25} />
+                </div>
+
+                <div className="min-w-0">
+                  <p className="font-semibold text-slate-900 dark:text-white">
+                    Resume uploaded
+                  </p>
+
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    PDF document
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={isResumeLoading}
+                  onClick={handleResumeView}
+                  className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                >
+                  <Eye size={15} />
+                  View
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isResumeLoading}
+                  onClick={() => resumeInputRef.current?.click()}
+                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  Replace
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isResumeLoading}
+                  onClick={handleResumeRemove}
+                  className="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:hover:bg-red-950/30"
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="text-center">
+              <FileText size={35} className="mx-auto text-slate-400" />
+
+              <p className="mt-3 font-semibold text-slate-900 dark:text-white">
+                Upload your resume
+              </p>
+
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                PDF format only, maximum 5 MB.
+              </p>
+
+              <button
+                type="button"
+                disabled={isResumeLoading}
+                onClick={() => resumeInputRef.current?.click()}
+                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+              >
+                <Upload size={16} />
+                Choose Resume
+              </button>
+            </div>
+          )}
+
+          {selectedResume && (
+            <div className="mt-5 flex flex-col justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-700 sm:flex-row sm:items-center">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-slate-800 dark:text-white">
+                  {selectedResume.name}
+                </p>
+
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {(selectedResume.size / (1024 * 1024)).toFixed(2)} MB
+                </p>
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={isResumeLoading}
+                  onClick={handleResumeUpload}
+                  className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {isResumeLoading ? "Uploading..." : "Upload PDF"}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isResumeLoading}
+                  onClick={() => {
+                    setSelectedResume(null);
+
+                    if (resumeInputRef.current) {
+                      resumeInputRef.current.value = "";
+                    }
+                  }}
+                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
