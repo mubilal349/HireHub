@@ -95,32 +95,55 @@ const jobsData = [
   },
 ];
 
-const categories = ["All Jobs", "Development", "Design", "Marketing"];
+const categories = [
+  "All Jobs",
+  "Development",
+  "Design",
+  "Marketing",
+  "Finance & Accounting",
+  "Customer Support",
+  "Human Resources",
+];
 
 const inputStyle =
   "w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-white dark:placeholder:text-slate-500";
 
 function Job() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [keyword, setKeyword] = useState(searchParams.get("keyword") || "");
 
   const [location, setLocation] = useState(searchParams.get("location") || "");
 
-  const [activeCategory, setActiveCategory] = useState("All Jobs");
+  const [activeCategory, setActiveCategory] = useState(() => {
+    const category = searchParams.get("category");
+
+    if (category === "Design & Creative") {
+      return "Design";
+    }
+
+    return categories.includes(category) ? category : "All Jobs";
+  });
   const [activeType, setActiveType] = useState("All Types");
   const [savedJobs, setSavedJobs] = useState([]);
 
   const filteredJobs = jobsData.filter((job) => {
-    const matchesKeyword =
-      job.title.toLowerCase().includes(keyword.toLowerCase()) ||
-      job.company.toLowerCase().includes(keyword.toLowerCase()) ||
-      job.category.toLowerCase().includes(keyword.toLowerCase()) ||
-      job.description.toLowerCase().includes(keyword.toLowerCase());
+    const searchText = keyword.toLowerCase().trim();
+    const searchLocation = location.toLowerCase().trim();
 
-    const matchesLocation = job.location
-      .toLowerCase()
-      .includes(location.toLowerCase());
+    const matchesKeyword =
+      !searchText ||
+      job.title.toLowerCase().includes(searchText) ||
+      job.company.toLowerCase().includes(searchText) ||
+      job.category.toLowerCase().includes(searchText) ||
+      job.description.toLowerCase().includes(searchText) ||
+      job.type.toLowerCase().includes(searchText) ||
+      job.location.toLowerCase().includes(searchText);
+
+    const matchesLocation =
+      !searchLocation ||
+      job.location.toLowerCase().includes(searchLocation) ||
+      job.type.toLowerCase().includes(searchLocation);
 
     const matchesCategory =
       activeCategory === "All Jobs" || job.category === activeCategory;
@@ -129,13 +152,20 @@ function Job() {
 
     return matchesKeyword && matchesLocation && matchesCategory && matchesType;
   });
-
   const toggleSavedJob = (id) => {
     setSavedJobs((previous) =>
       previous.includes(id)
         ? previous.filter((jobId) => jobId !== id)
         : [...previous, id],
     );
+  };
+
+  const resetFilters = () => {
+    setKeyword("");
+    setLocation("");
+    setActiveCategory("All Jobs");
+    setActiveType("All Types");
+    setSearchParams({});
   };
 
   return (
@@ -186,12 +216,7 @@ function Job() {
 
             <button
               type="button"
-              onClick={() => {
-                setKeyword("");
-                setLocation("");
-                setActiveCategory("All Jobs");
-                setActiveType("All Types");
-              }}
+              onClick={resetFilters}
               className="rounded-xl bg-blue-600 px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-700"
             >
               Reset Filters
@@ -361,12 +386,7 @@ function Job() {
 
               <button
                 type="button"
-                onClick={() => {
-                  setKeyword("");
-                  setLocation("");
-                  setActiveCategory("All Jobs");
-                  setActiveType("All Types");
-                }}
+                onClick={resetFilters}
                 className="mt-5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
               >
                 Clear Filters
