@@ -11,6 +11,7 @@ import {
 
 import AuthLayout from "../../components/auth/AuthLayout";
 import AuthHeader from "../../components/auth/AuthHeader";
+import { resendVerificationEmail } from "../../services/authService";
 
 function VerifyEmail() {
   const location = useLocation();
@@ -19,16 +20,33 @@ function VerifyEmail() {
 
   const [isLoading, setIsLoading] = useState(false);
   const [isResent, setIsResent] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const handleResend = async () => {
     setIsLoading(true);
     setIsResent(false);
+    setErrorMessage("");
 
-    // Supabase email verification will be connected in Phase 2.
-    await new Promise((resolve) => setTimeout(resolve, 700));
+    if (!email) {
+      setErrorMessage(
+        "Email address is missing. Please return to registration and try again.",
+      );
+      setIsLoading(false);
+      return;
+    }
 
-    setIsResent(true);
-    setIsLoading(false);
+    try {
+      await resendVerificationEmail(email);
+      setIsResent(true);
+    } catch (error) {
+      console.error("Resend verification error:", error);
+      setErrorMessage(
+        error.message ||
+          "Unable to resend the verification email. Please try again.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const instructions = [
@@ -109,9 +127,18 @@ function VerifyEmail() {
             />
 
             <p className="text-sm leading-6 text-green-700 dark:text-green-400">
-              Resend request completed in the UI. Email delivery will be enabled
-              when Supabase is connected.
+              A new verification email has been requested. Please check your
+              inbox.
             </p>
+          </div>
+        )}
+
+        {errorMessage && (
+          <div
+            role="alert"
+            className="mt-7 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400"
+          >
+            {errorMessage}
           </div>
         )}
 

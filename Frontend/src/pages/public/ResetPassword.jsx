@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -13,6 +12,7 @@ import {
 import AuthLayout from "../../components/auth/AuthLayout";
 import AuthHeader from "../../components/auth/AuthHeader";
 import PasswordInput from "../../components/auth/PasswordInput";
+import { updateUserPassword } from "../../services/authService";
 
 function ResetPassword() {
   const [isLoading, setIsLoading] = useState(false);
@@ -61,6 +61,7 @@ function ResetPassword() {
     setErrors((previous) => ({
       ...previous,
       [name]: "",
+      general: "",
     }));
   };
 
@@ -87,11 +88,20 @@ function ResetPassword() {
 
     setIsLoading(true);
 
-    // Supabase password update will be connected in Phase 2.
-    await new Promise((resolve) => setTimeout(resolve, 700));
+    try {
+      await updateUserPassword(formData.password);
 
-    setIsSubmitted(true);
-    setIsLoading(false);
+      setIsSubmitted(true);
+    } catch (error) {
+      console.error("Password update error:", error);
+
+      setErrors({
+        general:
+          error.message || "Unable to update your password. Please try again.",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -214,6 +224,16 @@ function ResetPassword() {
               required
               autoComplete="new-password"
             />
+
+            {/* General Error */}
+            {errors.general && (
+              <p
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-600 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400"
+              >
+                {errors.general}
+              </p>
+            )}
 
             {/* Submit Button */}
             <button

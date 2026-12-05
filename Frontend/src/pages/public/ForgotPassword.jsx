@@ -1,16 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  Mail,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowRight, CheckCircle2, Mail, ShieldCheck } from "lucide-react";
 
 import AuthLayout from "../../components/auth/AuthLayout";
 import AuthHeader from "../../components/auth/AuthHeader";
 import AuthInput from "../../components/auth/AuthInput";
+import { requestPasswordReset } from "../../services/authService";
 
 function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -37,15 +32,22 @@ function ForgotPassword() {
 
     setIsLoading(true);
 
-    // Supabase password reset will be connected in Phase 2.
-    await new Promise((resolve) => setTimeout(resolve, 700));
+    try {
+      await requestPasswordReset(email.trim());
 
-    setIsSubmitted(true);
-    setMessage(
-      "If an account exists with this email, password reset instructions will be sent.",
-    );
+      setIsSubmitted(true);
+      setMessage(
+        "If an account exists with this email, password reset instructions will be sent.",
+      );
+    } catch (error) {
+      console.error("Password reset request error:", error);
 
-    setIsLoading(false);
+      setError(
+        error.message || "Unable to process your request. Please try again.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleTryAnotherEmail = () => {

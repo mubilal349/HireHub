@@ -1,15 +1,24 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowRight, BriefcaseBusiness, ShieldCheck } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  ArrowRight,
+  BriefcaseBusiness,
+  ShieldCheck,
+  CheckCircle2,
+} from "lucide-react";
 
 import AuthLayout from "../../components/auth/AuthLayout";
 import AuthHeader from "../../components/auth/AuthHeader";
 import AuthInput from "../../components/auth/AuthInput";
 import PasswordInput from "../../components/auth/PasswordInput";
+import { loginUser } from "../../services/authService";
 
 function Login() {
+  const navigate = useNavigate();
+
   const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
 
   const [formData, setFormData] = useState({
     email: "",
@@ -58,23 +67,57 @@ function Login() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setMessage("");
+    setSuccessMessage("");
 
     if (!validateForm()) return;
 
     setIsLoading(true);
 
-    // Supabase authentication will be integrated in Phase 2.
-    await new Promise((resolve) => setTimeout(resolve, 700));
+    try {
+      const { user, session } = await loginUser({
+        email: formData.email.trim(),
+        password: formData.password,
+      });
 
-    setMessage(
-      "Your form is valid. Supabase authentication will be connected in the next phase.",
-    );
+      if (user && session) {
+        const role = user.user_metadata?.role;
 
-    setIsLoading(false);
+        let dashboard = "/";
+
+        if (role === "candidate") {
+          dashboard = "/candidate/dashboard";
+        } else if (role === "recruiter") {
+          dashboard = "/recruiter/dashboard";
+        }
+
+        setSuccessMessage("Login successful! Redirecting to your dashboard...");
+
+        setTimeout(() => {
+          navigate(dashboard, { replace: true });
+        }, 3000);
+      }
+    } catch (error) {
+      console.error("Login error:", error);
+
+      setMessage(error.message || "Unable to sign in. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
     <AuthLayout maxWidth="max-w-5xl">
+      {/* Success Notification */}
+      {successMessage && (
+        <div
+          role="status"
+          className="fixed left-1/2 top-5 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-xl border border-green-200 bg-green-50 px-5 py-4 text-sm font-medium text-green-700 shadow-lg dark:border-green-500/20 dark:bg-slate-900 dark:text-green-400"
+        >
+          <CheckCircle2 size={20} className="shrink-0" />
+          {successMessage}
+        </div>
+      )}
+
       <div className="grid overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-200/50 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/20 lg:grid-cols-2">
         {/* Welcome Section */}
         <div className="relative hidden flex-col justify-between overflow-hidden bg-blue-600 p-10 text-white lg:flex">
@@ -190,7 +233,7 @@ function Login() {
             {/* Feedback */}
             {message && (
               <div
-                role="status"
+                role="alert"
                 className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-400"
               >
                 {message}
@@ -200,7 +243,7 @@ function Login() {
             {/* Submit */}
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || Boolean(successMessage)}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isLoading ? "Please wait..." : "Sign In"}

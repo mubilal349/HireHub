@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -16,8 +16,11 @@ import AuthHeader from "../../components/auth/AuthHeader";
 import AuthInput from "../../components/auth/AuthInput";
 import PasswordInput from "../../components/auth/PasswordInput";
 import RoleSelector from "../../components/auth/RoleSelector";
+import { registerUser } from "../../services/authService";
 
 function Register() {
+  const navigate = useNavigate();
+
   const [accountType, setAccountType] = useState("candidate");
   const [isLoading, setIsLoading] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -117,14 +120,40 @@ function Register() {
 
     setIsLoading(true);
 
-    // Supabase registration will be connected in Phase 2.
-    await new Promise((resolve) => setTimeout(resolve, 700));
+    try {
+      const { user, session } = await registerUser({
+        fullName: formData.fullName.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+        role: accountType,
+      });
 
-    setMessage(
-      "Your registration form is valid. Supabase authentication will be connected in the next phase.",
-    );
+      if (user && !session) {
+        navigate("/verify-email", {
+          replace: true,
+          state: {
+            email: formData.email.trim(),
+          },
+        });
 
-    setIsLoading(false);
+        return;
+      }
+
+      if (user && session) {
+        setMessage("Your account has been created successfully.");
+        navigate("/login", { replace: true });
+        return;
+      }
+
+      setMessage(
+        "Registration submitted. Please check your email for further instructions.",
+      );
+    } catch (error) {
+      console.error("Registration error:", error);
+      setMessage(error.message || "Something went wrong. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
