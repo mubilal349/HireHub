@@ -79,23 +79,34 @@ function Login() {
         password: formData.password,
       });
 
-      if (user && session) {
-        const role = user.user_metadata?.role;
-
-        let dashboard = "/";
-
-        if (role === "candidate") {
-          dashboard = "/candidate/dashboard";
-        } else if (role === "recruiter") {
-          dashboard = "/recruiter/dashboard";
-        }
-
-        setSuccessMessage("Login successful! Redirecting to your dashboard...");
-
-        setTimeout(() => {
-          navigate(dashboard, { replace: true });
-        }, 3000);
+      if (!user || !session) {
+        throw new Error("Unable to establish your login session.");
       }
+
+      const role = user.user_metadata?.role;
+
+      console.log("Logged-in user:", user);
+      console.log("User metadata:", user.user_metadata);
+      console.log("User role:", role);
+
+      let dashboard;
+
+      if (role === "candidate") {
+        dashboard = "/candidate/dashboard";
+      } else if (role === "recruiter") {
+        dashboard = "/recruiter/dashboard";
+      } else if (role === "admin") {
+        dashboard = "/admin/dashboard";
+      } else {
+        setMessage("Your account role is missing. Please contact support.");
+        return;
+      }
+
+      setSuccessMessage("Login successful! Redirecting to your dashboard...");
+
+      setTimeout(() => {
+        navigate(dashboard, { replace: true });
+      }, 3000);
     } catch (error) {
       console.error("Login error:", error);
 

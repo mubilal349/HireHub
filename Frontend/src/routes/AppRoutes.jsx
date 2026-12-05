@@ -1,6 +1,7 @@
 import { Routes, Route } from "react-router-dom";
 
 import PublicLayout from "../layout/PublicLayout";
+import CandidateLayout from "../layout/CandidateLayout";
 
 import Home from "../pages/public/Home";
 import Jobs from "../pages/public/Jobs";
@@ -33,7 +34,9 @@ function AppRoutes() {
       <Route path="/verify-email" element={<VerifyEmail />} />
 
       {/* Dashboard Routes */}
-      <Route path="/candidate/dashboard" element={<CandidateDashboard />} />
+      <Route element={<CandidateLayout />}>
+        <Route path="/candidate/dashboard" element={<CandidateDashboard />} />
+      </Route>
 
       <Route path="/recruiter/dashboard" element={<RecruiterDashboard />} />
 
