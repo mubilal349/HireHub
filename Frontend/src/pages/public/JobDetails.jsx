@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,275 +19,134 @@ import {
 } from "lucide-react";
 
 import Container from "../../components/layout/Container";
+import { getJobById, getAllJobs } from "../../services/jobService";
+import { useSavedJobs } from "../../context/SavedJobsContext";
 
-const jobsData = [
-  {
-    id: 1,
-    title: "Frontend React Developer",
-    company: "TechNova Solutions",
-    initials: "TN",
-    location: "Lahore, Pakistan",
-    type: "Full-time",
-    salary: "PKR 80K - 120K",
-    category: "Development",
-    experience: "1-2 Years",
-    posted: "2 days ago",
-    deadline: "December 25, 2026",
-    description:
-      "We are looking for a talented Frontend React Developer to join our growing development team. You will work on building modern, responsive, and user-friendly web applications while collaborating with designers and backend developers.",
-    responsibilities: [
-      "Build responsive user interfaces using React.js.",
-      "Develop reusable components and maintain clean code.",
-      "Integrate REST APIs with frontend applications.",
-      "Collaborate with UI/UX designers and backend developers.",
-      "Optimize application performance and user experience.",
-    ],
-    qualifications: [
-      "Bachelor's degree in Computer Science or a related field.",
-      "Strong knowledge of JavaScript and React.js.",
-      "Understanding of HTML5, CSS3, and Tailwind CSS.",
-      "Experience working with REST APIs.",
-      "Knowledge of Git and version control.",
-    ],
-    skills: [
-      "React.js",
-      "JavaScript",
-      "HTML5",
-      "CSS3",
-      "Tailwind CSS",
-      "REST API",
-      "Git",
-    ],
-    about:
-      "TechNova Solutions is a technology company focused on building innovative digital products and scalable software solutions. Our team works on modern technologies to deliver meaningful digital experiences.",
-    website: "www.technovasolutions.com",
-    employees: "50-100 Employees",
-  },
-  {
-    id: 2,
-    title: "MERN Stack Developer",
-    company: "Digital Sphere",
-    initials: "DS",
-    location: "Islamabad, Pakistan",
-    type: "Remote",
-    salary: "PKR 100K - 150K",
-    category: "Development",
-    experience: "1-3 Years",
-    posted: "1 day ago",
-    deadline: "December 30, 2026",
-    description:
-      "Digital Sphere is looking for a MERN Stack Developer to develop and maintain full-stack web applications. The ideal candidate should understand frontend and backend development and enjoy solving technical challenges.",
-    responsibilities: [
-      "Develop frontend applications using React.",
-      "Build backend APIs using Node.js and Express.js.",
-      "Design and manage MongoDB databases.",
-      "Implement authentication and authorization.",
-      "Write maintainable and reusable application code.",
-    ],
-    qualifications: [
-      "Knowledge of MongoDB, Express.js, React, and Node.js.",
-      "Understanding of REST API development.",
-      "Knowledge of JWT authentication.",
-      "Experience with Git and GitHub.",
-    ],
-    skills: [
-      "MongoDB",
-      "Express.js",
-      "React.js",
-      "Node.js",
-      "JWT",
-      "REST API",
-      "Git",
-    ],
-    about:
-      "Digital Sphere provides web development and digital transformation services to businesses. The company focuses on delivering scalable and reliable software solutions.",
-    website: "www.digitalsphere.com",
-    employees: "20-50 Employees",
-  },
-  {
-    id: 3,
-    title: "UI/UX Designer",
-    company: "Creative Minds",
-    initials: "CM",
-    location: "Karachi, Pakistan",
-    type: "Full-time",
-    salary: "PKR 70K - 110K",
-    category: "Design",
-    experience: "1-2 Years",
-    posted: "3 days ago",
-    deadline: "January 5, 2027",
-    description:
-      "We are seeking a creative UI/UX Designer to design intuitive digital experiences and user-friendly interfaces for web and mobile applications.",
-    responsibilities: [
-      "Create wireframes and interactive prototypes.",
-      "Design modern user interfaces in Figma.",
-      "Conduct user research and usability testing.",
-      "Collaborate with developers and product teams.",
-    ],
-    qualifications: [
-      "Experience with Figma and design tools.",
-      "Understanding of UX principles.",
-      "Strong visual design and communication skills.",
-    ],
-    skills: ["Figma", "UI Design", "UX Research", "Wireframing", "Prototyping"],
-    about:
-      "Creative Minds is a digital design agency helping businesses create memorable digital products and experiences.",
-    website: "www.creativeminds.com",
-    employees: "10-50 Employees",
-  },
-  {
-    id: 4,
-    title: "Backend Node.js Developer",
-    company: "CodeCraft Technologies",
-    initials: "CC",
-    location: "Remote",
-    type: "Contract",
-    salary: "PKR 90K - 140K",
-    category: "Development",
-    experience: "1-3 Years",
-    posted: "4 days ago",
-    deadline: "January 10, 2027",
-    description:
-      "CodeCraft Technologies is hiring a Backend Node.js Developer to develop reliable server-side applications and scalable REST APIs.",
-    responsibilities: [
-      "Develop REST APIs using Node.js and Express.",
-      "Manage MongoDB databases.",
-      "Implement secure authentication systems.",
-      "Optimize backend performance.",
-    ],
-    qualifications: [
-      "Strong JavaScript and Node.js knowledge.",
-      "Experience with Express.js and MongoDB.",
-      "Understanding of API security and JWT.",
-    ],
-    skills: ["Node.js", "Express.js", "MongoDB", "JavaScript", "JWT"],
-    about:
-      "CodeCraft Technologies builds custom software and backend solutions for growing businesses.",
-    website: "www.codecraft.com",
-    employees: "20-50 Employees",
-  },
-  {
-    id: 5,
-    title: "Digital Marketing Specialist",
-    company: "Growth Avenue",
-    initials: "GA",
-    location: "Lahore, Pakistan",
-    type: "Part-time",
-    salary: "PKR 50K - 80K",
-    category: "Marketing",
-    experience: "1-2 Years",
-    posted: "5 days ago",
-    deadline: "January 15, 2027",
-    description:
-      "Growth Avenue is looking for a Digital Marketing Specialist to manage online campaigns and improve brand visibility.",
-    responsibilities: [
-      "Manage social media campaigns.",
-      "Develop marketing strategies.",
-      "Analyze campaign performance.",
-      "Create digital marketing content.",
-    ],
-    qualifications: [
-      "Knowledge of digital marketing platforms.",
-      "Understanding of SEO and social media.",
-      "Strong communication and analytical skills.",
-    ],
-    skills: ["SEO", "Social Media", "Content Marketing", "Google Analytics"],
-    about:
-      "Growth Avenue helps businesses grow through digital marketing, branding, and online strategies.",
-    website: "www.growthavenue.com",
-    employees: "10-50 Employees",
-  },
-  {
-    id: 6,
-    title: "Junior Python Developer",
-    company: "NextGen Software",
-    initials: "NG",
-    location: "Islamabad, Pakistan",
-    type: "Full-time",
-    salary: "PKR 60K - 90K",
-    category: "Development",
-    experience: "Fresh Graduate - 1 Year",
-    posted: "1 week ago",
-    deadline: "January 20, 2027",
-    description:
-      "Join our development team as a Junior Python Developer and contribute to backend applications and API integrations.",
-    responsibilities: [
-      "Develop applications using Python.",
-      "Build and maintain backend APIs.",
-      "Work with databases and application logic.",
-      "Collaborate with senior developers.",
-    ],
-    qualifications: [
-      "Understanding of Python fundamentals.",
-      "Basic knowledge of Django or Flask.",
-      "Understanding of databases and REST APIs.",
-    ],
-    skills: ["Python", "Django", "Flask", "SQL", "REST API"],
-    about:
-      "NextGen Software develops innovative software products and technology solutions for modern businesses.",
-    website: "www.nextgensoftware.com",
-    employees: "50-100 Employees",
-  },
-];
+// Format Supabase job data for the existing UI
+const formatJob = (job) => {
+  const company = job.company_name || "Company";
 
-const relatedJobs = [
-  {
-    id: 2,
-    title: "MERN Stack Developer",
-    company: "Digital Sphere",
-    salary: "PKR 100K - 150K",
-  },
-  {
-    id: 4,
-    title: "Backend Node.js Developer",
-    company: "CodeCraft Technologies",
-    salary: "PKR 90K - 140K",
-  },
-  {
-    id: 6,
-    title: "Junior Python Developer",
-    company: "NextGen Software",
-    salary: "PKR 60K - 90K",
-  },
-];
+  const salary =
+    job.salary_min && job.salary_max
+      ? `${job.salary_currency || "PKR"} ${Number(
+          job.salary_min,
+        ).toLocaleString()} - ${Number(job.salary_max).toLocaleString()}`
+      : job.salary_min
+        ? `${job.salary_currency || "PKR"} ${Number(
+            job.salary_min,
+          ).toLocaleString()}+`
+        : "Salary not specified";
 
-function getSavedJobs() {
-  try {
-    const savedJobs = JSON.parse(
-      localStorage.getItem("hirehub-saved-jobs") || "[]",
-    );
-
-    return Array.isArray(savedJobs) ? savedJobs : [];
-  } catch {
-    return [];
-  }
-}
+  return {
+    ...job,
+    title: job.title || "Untitled Job",
+    company,
+    initials: company
+      .split(" ")
+      .map((word) => word[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase(),
+    location: job.location || "Location not specified",
+    type: job.job_type || "Full-time",
+    salary,
+    category: job.category || "Other",
+    experience: job.experience_level || "Not specified",
+    posted: job.created_at
+      ? new Date(job.created_at).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })
+      : "Recently posted",
+    deadline: job.application_deadline
+      ? new Date(job.application_deadline).toLocaleDateString("en-US", {
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+        })
+      : "Not specified",
+    skills: Array.isArray(job.skills) ? job.skills : [],
+    responsibilities: [],
+    qualifications: [],
+    about: "",
+    website: "",
+    employees: "",
+  };
+};
 
 function JobDetails() {
   const { id } = useParams();
 
-  const [savedJobIds, setSavedJobIds] = useState(getSavedJobs);
+  const [job, setJob] = useState(null);
+  const [relatedJobs, setRelatedJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const job = jobsData.find((item) => item.id === Number(id));
+  const { toggleSavedJob, isJobSaved } = useSavedJobs();
 
-  const isSaved = job ? savedJobIds.includes(job.id) : false;
+  // Fetch selected job and related jobs from Supabase
+  useEffect(() => {
+    let isMounted = true;
 
-  const handleSaveJob = () => {
+    const loadJob = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const [jobData, allJobs] = await Promise.all([
+          getJobById(id),
+          getAllJobs(),
+        ]);
+
+        if (!isMounted) return;
+
+        setJob(formatJob(jobData));
+
+        const related = allJobs
+          .filter((item) => item.id !== jobData.id)
+          .slice(0, 2)
+          .map(formatJob);
+
+        setRelatedJobs(related);
+      } catch (err) {
+        console.error("Error loading job details:", err);
+
+        if (isMounted) {
+          setError(err.message || "Unable to load job details.");
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    if (id) {
+      loadJob();
+    } else {
+      setLoading(false);
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
+
+  const isSaved = job ? isJobSaved(job.id) : false;
+
+  // Save or remove job using Supabase
+  const handleSaveJob = async () => {
     if (!job) return;
 
-    const updatedJobs = isSaved
-      ? savedJobIds.filter((savedId) => savedId !== job.id)
-      : [...savedJobIds, job.id];
-
-    setSavedJobIds(updatedJobs);
-
     try {
-      localStorage.setItem("hirehub-saved-jobs", JSON.stringify(updatedJobs));
-    } catch (error) {
-      console.error("Unable to save job:", error);
+      await toggleSavedJob(job);
+    } catch (err) {
+      console.error("Error saving job:", err);
     }
   };
 
+  // Share job
   const handleShareJob = async () => {
     if (!job) return;
 
@@ -310,6 +170,52 @@ function JobDetails() {
     }
   };
 
+  // Loading state
+  if (loading) {
+    return (
+      <div className="flex min-h-[65vh] items-center justify-center bg-slate-50 px-5 dark:bg-slate-950">
+        <div className="text-center">
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-blue-100 border-t-blue-600 dark:border-slate-700 dark:border-t-blue-400" />
+
+          <p className="mt-4 text-sm font-medium text-slate-600 dark:text-slate-400">
+            Loading job details...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <div className="flex min-h-[65vh] items-center justify-center bg-slate-50 px-5 dark:bg-slate-950">
+        <div className="text-center">
+          <BriefcaseBusiness
+            size={45}
+            className="mx-auto mb-5 text-slate-400"
+          />
+
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+            Unable to Load Job
+          </h1>
+
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+            {error}
+          </p>
+
+          <Link
+            to="/jobs"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+          >
+            <ArrowLeft size={17} />
+            Back to Jobs
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Job not found
   if (!job) {
     return (
       <div className="flex min-h-[65vh] items-center justify-center bg-slate-50 px-5 transition-colors dark:bg-slate-950">
@@ -338,8 +244,6 @@ function JobDetails() {
       </div>
     );
   }
-
-  const related = relatedJobs.filter((item) => item.id !== job.id).slice(0, 2);
 
   return (
     <div className="min-h-screen bg-slate-50 py-10 transition-colors duration-300 dark:bg-slate-950">
@@ -501,8 +405,8 @@ function JobDetails() {
 
         {/* Main Content */}
         <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_340px]">
-          {/* Job Description */}
           <div className="space-y-7">
+            {/* Job Description */}
             <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:p-8">
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
                 Job Description
@@ -514,66 +418,72 @@ function JobDetails() {
             </section>
 
             {/* Responsibilities */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:p-8">
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                Key Responsibilities
-              </h2>
+            {job.responsibilities.length > 0 && (
+              <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:p-8">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                  Key Responsibilities
+                </h2>
 
-              <ul className="mt-5 space-y-4">
-                {job.responsibilities.map((item, index) => (
-                  <li
-                    key={index}
-                    className="flex items-start gap-3 text-sm leading-7 text-slate-600 dark:text-slate-400"
-                  >
-                    <CheckCircle2
-                      size={18}
-                      className="mt-1 shrink-0 text-blue-600 dark:text-blue-400"
-                    />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </section>
+                <ul className="mt-5 space-y-4">
+                  {job.responsibilities.map((item, index) => (
+                    <li
+                      key={index}
+                      className="flex items-start gap-3 text-sm leading-7 text-slate-600 dark:text-slate-400"
+                    >
+                      <CheckCircle2
+                        size={18}
+                        className="mt-1 shrink-0 text-blue-600 dark:text-blue-400"
+                      />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             {/* Qualifications */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:p-8">
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                Requirements & Qualifications
-              </h2>
+            {job.qualifications.length > 0 && (
+              <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:p-8">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                  Requirements & Qualifications
+                </h2>
 
-              <ul className="mt-5 space-y-4">
-                {job.qualifications.map((item, index) => (
-                  <li
-                    key={index}
-                    className="flex items-start gap-3 text-sm leading-7 text-slate-600 dark:text-slate-400"
-                  >
-                    <CheckCircle2
-                      size={18}
-                      className="mt-1 shrink-0 text-blue-600 dark:text-blue-400"
-                    />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </section>
+                <ul className="mt-5 space-y-4">
+                  {job.qualifications.map((item, index) => (
+                    <li
+                      key={index}
+                      className="flex items-start gap-3 text-sm leading-7 text-slate-600 dark:text-slate-400"
+                    >
+                      <CheckCircle2
+                        size={18}
+                        className="mt-1 shrink-0 text-blue-600 dark:text-blue-400"
+                      />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             {/* Skills */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:p-8">
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                Required Skills
-              </h2>
+            {job.skills.length > 0 && (
+              <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:p-8">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                  Required Skills
+                </h2>
 
-              <div className="mt-5 flex flex-wrap gap-2">
-                {job.skills.map((skill) => (
-                  <span
-                    key={skill}
-                    className="rounded-lg border border-blue-100 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-400"
-                  >
-                    {skill}
-                  </span>
-                ))}
-              </div>
-            </section>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {job.skills.map((skill) => (
+                    <span
+                      key={skill}
+                      className="rounded-lg border border-blue-100 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-400"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {/* Company Information */}
             <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:p-8">
@@ -592,26 +502,37 @@ function JobDetails() {
                   </h3>
 
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {job.employees}
+                    {job.employees || "Company details not provided"}
                   </p>
                 </div>
               </div>
 
               <p className="mt-5 text-sm leading-8 text-slate-600 dark:text-slate-400">
-                {job.about}
+                {job.about || "Company information has not been provided yet."}
               </p>
 
-              <div className="mt-5 flex flex-wrap gap-5 border-t border-slate-100 pt-5 dark:border-slate-800">
-                <span className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-                  <Globe size={16} />
-                  {job.website}
-                </span>
+              {(job.website || job.employees) && (
+                <div className="mt-5 flex flex-wrap gap-5 border-t border-slate-100 pt-5 dark:border-slate-800">
+                  {job.website && (
+                    <a
+                      href={job.website}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-2 text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400"
+                    >
+                      <Globe size={16} />
+                      Company Website
+                    </a>
+                  )}
 
-                <span className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-                  <Users size={16} />
-                  {job.employees}
-                </span>
-              </div>
+                  {job.employees && (
+                    <span className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                      <Users size={16} />
+                      {job.employees}
+                    </span>
+                  )}
+                </div>
+              )}
             </section>
           </div>
 
@@ -690,34 +611,40 @@ function JobDetails() {
               </h2>
 
               <div className="mt-5 space-y-5">
-                {related.map((item) => (
-                  <div
-                    key={item.id}
-                    className="border-b border-slate-100 pb-5 last:border-0 last:pb-0 dark:border-slate-800"
-                  >
-                    <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                      {item.title}
-                    </h3>
+                {relatedJobs.length > 0 ? (
+                  relatedJobs.map((item) => (
+                    <div
+                      key={item.id}
+                      className="border-b border-slate-100 pb-5 last:border-0 last:pb-0 dark:border-slate-800"
+                    >
+                      <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                        {item.title}
+                      </h3>
 
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      {item.company}
-                    </p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                        {item.company}
+                      </p>
 
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
-                        {item.salary}
-                      </span>
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
+                          {item.salary}
+                        </span>
 
-                      <Link
-                        to={`/jobs/${item.id}`}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400"
-                      >
-                        View
-                        <ArrowRight size={13} />
-                      </Link>
+                        <Link
+                          to={`/jobs/${item.id}`}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400"
+                        >
+                          View
+                          <ArrowRight size={13} />
+                        </Link>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))
+                ) : (
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                    No related jobs available.
+                  </p>
+                )}
               </div>
 
               <Link
