@@ -6,6 +6,8 @@ import CandidateLayout from "../layout/CandidateLayout";
 import Home from "../pages/public/Home";
 import Jobs from "../pages/public/Jobs";
 import JobDetails from "../pages/public/JobDetails";
+import ApplyJob from "../pages/public/ApplyJob";
+
 import Login from "../pages/public/Login";
 import Register from "../pages/public/Register";
 
@@ -30,15 +32,17 @@ function AppRoutes() {
         <Route path="/" element={<Home />} />
         <Route path="/jobs" element={<Jobs />} />
         <Route path="/jobs/:id" element={<JobDetails />} />
+        <Route path="/jobs/:id/apply" element={<ApplyJob />} />
       </Route>
 
+      {/* Authentication Routes */}
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
 
-      {/* Dashboard Routes */}
+      {/* Candidate Dashboard Routes */}
       <Route element={<CandidateLayout />}>
         <Route path="/candidate/dashboard" element={<CandidateDashboard />} />
         <Route path="/candidate/applications" element={<Applications />} />
@@ -47,8 +51,10 @@ function AppRoutes() {
         <Route path="/candidate/settings" element={<Settings />} />
       </Route>
 
+      {/* Recruiter Dashboard */}
       <Route path="/recruiter/dashboard" element={<RecruiterDashboard />} />
 
+      {/* Admin Dashboard */}
       <Route path="/admin/dashboard" element={<AdminDashboard />} />
     </Routes>
   );

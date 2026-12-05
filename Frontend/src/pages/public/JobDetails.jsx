@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { applyForJob } from "../../services/applicationService";
+import { Link, useParams } from "react-router-dom";
 
 import {
   ArrowLeft,
@@ -78,10 +77,6 @@ const formatJob = (job) => {
 
 function JobDetails() {
   const { id } = useParams();
-  const navigate = useNavigate();
-
-  const [applying, setApplying] = useState(false);
-  const [applicationMessage, setApplicationMessage] = useState("");
 
   const [job, setJob] = useState(null);
   const [relatedJobs, setRelatedJobs] = useState([]);
@@ -140,7 +135,7 @@ function JobDetails() {
 
   const isSaved = job ? isJobSaved(job.id) : false;
 
-  // Save or remove job using Supabase
+  // Save or remove job
   const handleSaveJob = async () => {
     if (!job) return;
 
@@ -148,46 +143,6 @@ function JobDetails() {
       await toggleSavedJob(job);
     } catch (err) {
       console.error("Error saving job:", err);
-    }
-  };
-
-  // Apply for the current job
-
-  const handleApplyJob = async () => {
-    if (!job || applying) return;
-
-    try {
-      setApplying(true);
-      setApplicationMessage("");
-
-      await applyForJob({
-        jobId: job.id,
-        coverLetter: "",
-      });
-
-      setApplicationMessage(
-        "Your application has been submitted successfully!",
-      );
-    } catch (error) {
-      console.error("Application error:", error);
-
-      if (error.message?.includes("User is not authenticated")) {
-        navigate("/login", {
-          state: { from: `/jobs/${job.id}` },
-        });
-        return;
-      }
-
-      if (error.code === "23505") {
-        setApplicationMessage("You have already applied for this job.");
-        return;
-      }
-
-      setApplicationMessage(
-        error.message || "Unable to submit your application. Please try again.",
-      );
-    } finally {
-      setApplying(false);
     }
   };
 
@@ -304,7 +259,7 @@ function JobDetails() {
 
         {/* Job Header */}
         <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
-          <div className="flex flex-col justify-between gap-7 lg:flex-row lg:items-start">
+          <div className="flex flex-col justify-between gap-7 lg:flex-row lg:items-center">
             <div className="flex flex-col gap-5 sm:flex-row">
               <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-xl font-extrabold text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
                 {job.initials}
@@ -349,7 +304,8 @@ function JobDetails() {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-3">
+            {/* Header Actions */}
+            <div className="flex flex-wrap items-center gap-3 lg:shrink-0">
               <button
                 type="button"
                 onClick={handleSaveJob}
@@ -374,15 +330,13 @@ function JobDetails() {
                 <Share2 size={19} />
               </button>
 
-              <button
-                type="button"
-                onClick={handleApplyJob}
-                disabled={applying}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+              <Link
+                to={`/jobs/${job.id}/apply`}
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-700"
               >
-                {applying ? "Applying..." : "Apply Now"}
-                {!applying && <ArrowRight size={17} />}
-              </button>
+                Apply Now
+                <ArrowRight size={17} />
+              </Link>
             </div>
           </div>
 
@@ -447,18 +401,6 @@ function JobDetails() {
                 </p>
               </div>
             </div>
-
-            {applicationMessage && (
-              <div
-                className={`mt-6 rounded-xl border p-4 text-sm font-medium ${
-                  applicationMessage.includes("successfully")
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400"
-                    : "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400"
-                }`}
-              >
-                {applicationMessage}
-              </div>
-            )}
           </div>
         </section>
 
@@ -602,6 +544,7 @@ function JobDetails() {
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                 Job Overview
               </h2>
+
               <div className="mt-6 space-y-5">
                 {[
                   {
@@ -648,15 +591,15 @@ function JobDetails() {
                   </div>
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={handleApplyJob}
-                disabled={applying}
-                className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+
+              <Link
+                to={`/jobs/${job.id}/apply`}
+                className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-700"
               >
-                {applying ? "Applying..." : "Apply for This Job"}
-                {!applying && <ArrowRight size={17} />}
-              </button>
+                Apply Now
+                <ArrowRight size={17} />
+              </Link>
+
               <p className="mt-4 text-center text-xs leading-5 text-slate-400">
                 Make sure your resume is updated before applying.
               </p>

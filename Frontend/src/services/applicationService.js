@@ -1,5 +1,44 @@
 import { supabase } from "../lib/supabase";
 
+// Upload candidate resume to private Supabase Storage
+export const uploadResume = async (file) => {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError) throw authError;
+
+  if (!user) {
+    throw new Error("User is not authenticated.");
+  }
+
+  if (!file || file.type !== "application/pdf") {
+    throw new Error("Please upload a PDF file.");
+  }
+
+  const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+
+  if (file.size > MAX_FILE_SIZE) {
+    throw new Error("Resume must be smaller than 5 MB.");
+  }
+
+  const filePath = `${user.id}/${Date.now()}-${file.name.replace(
+    /[^a-zA-Z0-9._-]/g,
+    "_",
+  )}`;
+
+  const { data, error } = await supabase.storage
+    .from("candidate-resumes")
+    .upload(filePath, file, {
+      contentType: "application/pdf",
+      upsert: false,
+    });
+
+  if (error) throw error;
+
+  return data.path;
+};
 // Get all applications belonging to the logged-in candidate
 export const getMyApplications = async () => {
   const {
@@ -43,10 +82,14 @@ export const getMyApplications = async () => {
 };
 
 // Apply for a job
+
 export const applyForJob = async ({
   jobId,
   coverLetter = "",
-  resumeUrl = null,
+  resumeUrl,
+  phone,
+  portfolioUrl = "",
+  githubUrl = "",
 }) => {
   const {
     data: { user },
@@ -59,6 +102,10 @@ export const applyForJob = async ({
     throw new Error("User is not authenticated.");
   }
 
+  if (!resumeUrl) {
+    throw new Error("Please upload your resume.");
+  }
+
   const { data, error } = await supabase
     .from("applications")
     .insert({
@@ -66,6 +113,9 @@ export const applyForJob = async ({
       job_id: jobId,
       cover_letter: coverLetter,
       resume_url: resumeUrl,
+      phone,
+      portfolio_url: portfolioUrl,
+      github_url: githubUrl,
     })
     .select()
     .single();
