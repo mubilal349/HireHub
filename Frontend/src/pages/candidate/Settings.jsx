@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  Settings as SettingsIcon,
   Bell,
   Mail,
   ShieldCheck,
@@ -10,15 +9,45 @@ import {
   Save,
   BriefcaseBusiness,
   AlertCircle,
+  CheckCircle2,
+  LoaderCircle,
 } from "lucide-react";
 
+import { supabase } from "../../lib/supabase";
+import { getMyProfile } from "../../services/profileService";
+
+const DEFAULT_NOTIFICATIONS = {
+  emailUpdates: true,
+  applicationUpdates: true,
+  jobAlerts: true,
+  marketingEmails: false,
+};
+
+const notificationOptions = [
+  {
+    key: "emailUpdates",
+    title: "Email Notifications",
+    description: "Receive general HireHub updates through email.",
+  },
+  {
+    key: "applicationUpdates",
+    title: "Application Updates",
+    description: "Get notified when your application status changes.",
+  },
+  {
+    key: "jobAlerts",
+    title: "Job Alerts",
+    description: "Receive notifications about relevant job opportunities.",
+  },
+  {
+    key: "marketingEmails",
+    title: "Product Updates",
+    description: "Receive news, announcements, and platform updates.",
+  },
+];
+
 function Settings() {
-  const [notifications, setNotifications] = useState({
-    emailUpdates: true,
-    applicationUpdates: true,
-    jobAlerts: true,
-    marketingEmails: false,
-  });
+  const [notifications, setNotifications] = useState(DEFAULT_NOTIFICATIONS);
 
   const [passwords, setPasswords] = useState({
     currentPassword: "",
@@ -26,14 +55,136 @@ function Settings() {
     confirmPassword: "",
   });
 
-  const [showPasswords, setShowPasswords] = useState(false);
-  const [message, setMessage] = useState("");
+  const [account, setAccount] = useState({
+    email: "",
+    verified: false,
+    role: "candidate",
+  });
 
-  const toggleNotification = (key) => {
-    setNotifications((previous) => ({
-      ...previous,
-      [key]: !previous[key],
-    }));
+  const [loading, setLoading] = useState(true);
+  const [savingNotification, setSavingNotification] = useState(false);
+  const [updatingPassword, setUpdatingPassword] = useState(false);
+  const [showPasswords, setShowPasswords] = useState(false);
+
+  const [notificationMessage, setNotificationMessage] = useState({
+    type: "",
+    text: "",
+  });
+
+  const [passwordMessage, setPasswordMessage] = useState({
+    type: "",
+    text: "",
+  });
+
+  const inputClass =
+    "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white";
+
+  // Load actual account and notification information
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadSettings = async () => {
+      try {
+        setLoading(true);
+
+        const [
+          {
+            data: { user },
+            error: authError,
+          },
+          profile,
+        ] = await Promise.all([supabase.auth.getUser(), getMyProfile()]);
+
+        if (authError) throw authError;
+        if (!user) throw new Error("User is not authenticated.");
+
+        if (!isMounted) return;
+
+        setAccount({
+          email: user.email ?? "",
+          verified: Boolean(user.email_confirmed_at || user.confirmed_at),
+          role: user.user_metadata?.role || "candidate",
+        });
+
+        setNotifications({
+          ...DEFAULT_NOTIFICATIONS,
+          ...(profile.notification_preferences || {}),
+        });
+      } catch (error) {
+        console.error("Settings loading error:", error);
+
+        if (isMounted) {
+          setNotificationMessage({
+            type: "error",
+            text: error.message || "Unable to load your settings.",
+          });
+        }
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    loadSettings();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Save notification preferences to Supabase
+  const toggleNotification = async (key) => {
+    if (savingNotification) return;
+
+    const previousNotifications = notifications;
+
+    const updatedNotifications = {
+      ...previousNotifications,
+      [key]: !previousNotifications[key],
+    };
+
+    setNotifications(updatedNotifications);
+    setSavingNotification(true);
+
+    setNotificationMessage({
+      type: "",
+      text: "",
+    });
+
+    try {
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
+
+      if (authError) throw authError;
+      if (!user) throw new Error("User is not authenticated.");
+
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          notification_preferences: updatedNotifications,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", user.id);
+
+      if (error) throw error;
+
+      setNotificationMessage({
+        type: "success",
+        text: "Notification preferences saved successfully.",
+      });
+    } catch (error) {
+      console.error("Notification update error:", error);
+
+      setNotifications(previousNotifications);
+
+      setNotificationMessage({
+        type: "error",
+        text: error.message || "Unable to save notification preferences.",
+      });
+    } finally {
+      setSavingNotification(false);
+    }
   };
 
   const handlePasswordChange = (event) => {
@@ -45,61 +196,112 @@ function Settings() {
     }));
   };
 
-  const handlePasswordSubmit = (event) => {
+  // Verify current password and update it through Supabase Auth
+  const handlePasswordSubmit = async (event) => {
     event.preventDefault();
-    setMessage("");
 
-    if (!passwords.currentPassword || !passwords.newPassword) {
-      setMessage("Please complete all password fields.");
-      return;
-    }
-
-    if (passwords.newPassword.length < 8) {
-      setMessage("Your new password must contain at least 8 characters.");
-      return;
-    }
-
-    if (passwords.newPassword !== passwords.confirmPassword) {
-      setMessage("Your new passwords do not match.");
-      return;
-    }
-
-    setMessage(
-      "Password validation successful. Connect the Supabase password update service to save it.",
-    );
-
-    setPasswords({
-      currentPassword: "",
-      newPassword: "",
-      confirmPassword: "",
+    setPasswordMessage({
+      type: "",
+      text: "",
     });
+
+    const { currentPassword, newPassword, confirmPassword } = passwords;
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setPasswordMessage({
+        type: "error",
+        text: "Please complete all password fields.",
+      });
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      setPasswordMessage({
+        type: "error",
+        text: "Your new password must contain at least 8 characters.",
+      });
+      return;
+    }
+
+    if (newPassword === currentPassword) {
+      setPasswordMessage({
+        type: "error",
+        text: "Your new password must be different from your current password.",
+      });
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordMessage({
+        type: "error",
+        text: "Your new passwords do not match.",
+      });
+      return;
+    }
+
+    if (!account.email) {
+      setPasswordMessage({
+        type: "error",
+        text: "Your account email could not be found.",
+      });
+      return;
+    }
+
+    try {
+      setUpdatingPassword(true);
+
+      // Reauthenticate using the current password
+      const { error: verificationError } =
+        await supabase.auth.signInWithPassword({
+          email: account.email,
+          password: currentPassword,
+        });
+
+      if (verificationError) {
+        throw new Error("Your current password is incorrect.");
+      }
+
+      // Update authenticated user's password
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      if (updateError) throw updateError;
+
+      setPasswords({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+
+      setPasswordMessage({
+        type: "success",
+        text: "Your password has been updated successfully.",
+      });
+    } catch (error) {
+      console.error("Password update error:", error);
+
+      setPasswordMessage({
+        type: "error",
+        text: error.message || "Unable to update your password.",
+      });
+    } finally {
+      setUpdatingPassword(false);
+    }
   };
 
-  const notificationOptions = [
-    {
-      key: "emailUpdates",
-      title: "Email Notifications",
-      description: "Receive general HireHub updates through email.",
-    },
-    {
-      key: "applicationUpdates",
-      title: "Application Updates",
-      description: "Get notified when your application status changes.",
-    },
-    {
-      key: "jobAlerts",
-      title: "Job Alerts",
-      description: "Receive notifications about relevant job opportunities.",
-    },
-    {
-      key: "marketingEmails",
-      title: "Product Updates",
-      description: "Receive news, announcements, and platform updates.",
-    },
-  ];
+  const messageClass = (type) =>
+    type === "success"
+      ? "border-green-200 bg-green-50 text-green-700 dark:border-green-500/20 dark:bg-green-500/10 dark:text-green-400"
+      : "border-red-200 bg-red-50 text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400";
 
-  const inputClass =
-    "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white";
+  if (loading) {
+    return (
+      <div className="flex min-h-[350px] items-center justify-center">
+        <LoaderCircle className="animate-spin text-blue-600" size={32} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -136,6 +338,22 @@ function Settings() {
           </div>
         </div>
 
+        {notificationMessage.text && (
+          <div
+            role="status"
+            className={`mb-4 flex items-start gap-2 rounded-xl border p-4 text-sm ${messageClass(
+              notificationMessage.type,
+            )}`}
+          >
+            {notificationMessage.type === "success" ? (
+              <CheckCircle2 size={18} className="shrink-0" />
+            ) : (
+              <AlertCircle size={18} className="shrink-0" />
+            )}
+            {notificationMessage.text}
+          </div>
+        )}
+
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {notificationOptions.map((option) => (
             <div
@@ -157,8 +375,9 @@ function Settings() {
                 role="switch"
                 aria-checked={notifications[option.key]}
                 aria-label={option.title}
+                disabled={savingNotification}
                 onClick={() => toggleNotification(option.key)}
-                className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+                className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:cursor-not-allowed disabled:opacity-60 ${
                   notifications[option.key]
                     ? "bg-blue-600"
                     : "bg-slate-300 dark:bg-slate-700"
@@ -173,6 +392,13 @@ function Settings() {
             </div>
           ))}
         </div>
+
+        {savingNotification && (
+          <p className="mt-3 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <LoaderCircle size={14} className="animate-spin" />
+            Saving preferences...
+          </p>
+        )}
       </section>
 
       {/* Password Settings */}
@@ -198,30 +424,39 @@ function Settings() {
             {
               label: "Current Password",
               name: "currentPassword",
+              autoComplete: "current-password",
             },
             {
               label: "New Password",
               name: "newPassword",
+              autoComplete: "new-password",
             },
             {
               label: "Confirm New Password",
               name: "confirmPassword",
+              autoComplete: "new-password",
             },
           ].map((field) => (
             <div key={field.name}>
-              <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              <label
+                htmlFor={field.name}
+                className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300"
+              >
                 {field.label}
               </label>
 
               <div className="relative">
                 <input
+                  id={field.name}
                   type={showPasswords ? "text" : "password"}
                   name={field.name}
                   value={passwords[field.name]}
                   onChange={handlePasswordChange}
                   className={`${inputClass} pr-12`}
                   placeholder={`Enter ${field.label.toLowerCase()}`}
-                  autoComplete="off"
+                  autoComplete={field.autoComplete}
+                  required
+                  minLength={field.name !== "currentPassword" ? 8 : undefined}
                 />
 
                 <button
@@ -238,22 +473,34 @@ function Settings() {
             </div>
           ))}
 
-          {message && (
+          {passwordMessage.text && (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-400"
+              className={`flex items-start gap-2 rounded-xl border p-4 text-sm ${messageClass(
+                passwordMessage.type,
+              )}`}
             >
-              <AlertCircle size={18} className="mt-0.5 shrink-0" />
-              {message}
+              {passwordMessage.type === "success" ? (
+                <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
+              ) : (
+                <AlertCircle size={18} className="mt-0.5 shrink-0" />
+              )}
+              {passwordMessage.text}
             </div>
           )}
 
           <button
             type="submit"
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+            disabled={updatingPassword}
+            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Save size={17} />
-            Update Password
+            {updatingPassword ? (
+              <LoaderCircle size={17} className="animate-spin" />
+            ) : (
+              <Save size={17} />
+            )}
+
+            {updatingPassword ? "Updating..." : "Update Password"}
           </button>
         </form>
       </section>
@@ -277,39 +524,51 @@ function Settings() {
         </div>
 
         <div className="space-y-4">
+          {/* Email Verification */}
           <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-800/60">
             <div className="flex items-center gap-3">
               <Mail size={19} className="text-slate-500" />
+
               <div>
                 <p className="text-sm font-semibold text-slate-900 dark:text-white">
                   Email Verification
                 </p>
+
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Your email verification status
+                  {account.email}
                 </p>
               </div>
             </div>
 
-            <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700 dark:bg-green-500/10 dark:text-green-400">
-              Verified
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                account.verified
+                  ? "bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-400"
+                  : "bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400"
+              }`}
+            >
+              {account.verified ? "Verified" : "Not Verified"}
             </span>
           </div>
 
+          {/* Account Type */}
           <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-800/60">
             <div className="flex items-center gap-3">
               <BriefcaseBusiness size={19} className="text-slate-500" />
+
               <div>
                 <p className="text-sm font-semibold text-slate-900 dark:text-white">
                   Account Type
                 </p>
+
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Your HireHub account role
                 </p>
               </div>
             </div>
 
-            <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-500/10 dark:text-blue-400">
-              Candidate
+            <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold capitalize text-blue-700 dark:bg-blue-500/10 dark:text-blue-400">
+              {account.role}
             </span>
           </div>
         </div>
