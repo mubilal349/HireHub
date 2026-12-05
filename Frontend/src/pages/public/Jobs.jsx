@@ -28,7 +28,10 @@ const formatJob = (job) => {
 
   return {
     ...job,
+    title: job.title || "Untitled Job",
     company,
+    location: job.location || "Location not specified",
+    description: job.description || "No description available.",
     type: job.job_type || "Full-time",
     salary,
     category: job.category || "Other",
@@ -241,20 +244,42 @@ function Job() {
         </div>
 
         {/* Job Listings */}
+
         <div className="grid gap-5">
-          {filteredJobs.length > 0 ? (
+          {jobsLoading ? (
+            <div className="rounded-2xl border border-slate-200 bg-white px-5 py-16 text-center dark:border-slate-800 dark:bg-slate-900">
+              <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-blue-100 border-t-blue-600" />
+              <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                Loading available jobs...
+              </p>
+            </div>
+          ) : jobsError ? (
+            <div className="rounded-2xl border border-red-200 bg-white px-5 py-16 text-center dark:border-red-900 dark:bg-slate-900">
+              <h3 className="text-lg font-bold text-red-600 dark:text-red-400">
+                Unable to load jobs
+              </h3>
+              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                {jobsError}
+              </p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+              >
+                Try Again
+              </button>
+            </div>
+          ) : filteredJobs.length > 0 ? (
             filteredJobs.map((job) => (
               <article
                 key={job.id}
                 className="group rounded-2xl border border-slate-200 bg-white p-5 transition-all duration-200 hover:-translate-y-1 hover:border-blue-200 hover:shadow-xl hover:shadow-slate-200/50 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-500/40 dark:hover:shadow-black/20 sm:p-6"
               >
                 <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-                  {/* Company Logo */}
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-lg font-extrabold text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
                     {job.initials}
                   </div>
 
-                  {/* Job Details */}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
@@ -291,7 +316,6 @@ function Job() {
                       {job.description}
                     </p>
 
-                    {/* Job Metadata */}
                     <div className="mt-5 flex flex-wrap gap-3">
                       <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                         <MapPin size={14} />
@@ -314,7 +338,6 @@ function Job() {
                       </span>
                     </div>
 
-                    {/* Card Footer */}
                     <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-5 dark:border-slate-800">
                       <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
                         {job.category}
