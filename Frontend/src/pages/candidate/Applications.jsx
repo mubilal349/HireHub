@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { getMyApplications } from "../../services/applicationService";
 import {
   Search,
   FileText,
@@ -7,58 +9,10 @@ import {
   XCircle,
   MapPin,
   CalendarDays,
-  Building2,
+  ArrowUpRight,
   ChevronDown,
   BriefcaseBusiness,
 } from "lucide-react";
-
-const initialApplications = [
-  {
-    id: 1,
-    title: "Frontend React Developer",
-    company: "TechNova Solutions",
-    location: "Lahore, Pakistan",
-    type: "Full-time",
-    appliedDate: "Dec 05, 2026",
-    status: "Under Review",
-  },
-  {
-    id: 2,
-    title: "MERN Stack Developer",
-    company: "Digital Sphere",
-    location: "Islamabad, Pakistan",
-    type: "Remote",
-    appliedDate: "Dec 03, 2026",
-    status: "Shortlisted",
-  },
-  {
-    id: 3,
-    title: "Junior Backend Developer",
-    company: "CodeCraft",
-    location: "Remote",
-    type: "Full-time",
-    appliedDate: "Nov 29, 2026",
-    status: "Pending",
-  },
-  {
-    id: 4,
-    title: "UI/UX Designer",
-    company: "Creative Minds",
-    location: "Karachi, Pakistan",
-    type: "Full-time",
-    appliedDate: "Nov 25, 2026",
-    status: "Rejected",
-  },
-  {
-    id: 5,
-    title: "Frontend Developer Intern",
-    company: "NextGen Technologies",
-    location: "Islamabad, Pakistan",
-    type: "Internship",
-    appliedDate: "Nov 20, 2026",
-    status: "Under Review",
-  },
-];
 
 const statusStyles = {
   Pending: "bg-blue-100 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400",
@@ -66,13 +20,79 @@ const statusStyles = {
     "bg-yellow-100 text-yellow-700 dark:bg-yellow-500/10 dark:text-yellow-400",
   Shortlisted:
     "bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-400",
+  Interview:
+    "bg-purple-100 text-purple-700 dark:bg-purple-500/10 dark:text-purple-400",
+  Accepted:
+    "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400",
   Rejected: "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-400",
 };
 
+const formatStatus = (status) => {
+  const normalized = (status || "pending")
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+
+  const statusMap = {
+    pending: "Pending",
+    reviewing: "Under Review",
+    under_review: "Under Review",
+    shortlisted: "Shortlisted",
+    interview: "Interview",
+    interview_scheduled: "Interview",
+    rejected: "Rejected",
+    accepted: "Accepted",
+    hired: "Accepted",
+  };
+
+  return statusMap[normalized] || status;
+};
+
 function Applications() {
-  const [applications] = useState(initialApplications);
+  const [applications, setApplications] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+
+  useEffect(() => {
+    const fetchApplications = async () => {
+      try {
+        setIsLoading(true);
+        setError("");
+
+        const data = await getMyApplications();
+
+        const formattedApplications = data.map((application) => {
+          const job = application.jobs;
+
+          return {
+            id: application.id,
+            title: job?.title || "Job no longer available",
+            company: job?.company_name || "Unknown Company",
+            location: job?.location || "Not specified",
+            type: job?.job_type || "Not specified",
+            appliedDate: application.applied_at
+              ? new Date(application.applied_at).toLocaleDateString("en-US", {
+                  year: "numeric",
+                  month: "short",
+                  day: "2-digit",
+                })
+              : "Not available",
+            status: formatStatus(application.status),
+          };
+        });
+
+        setApplications(formattedApplications);
+      } catch (err) {
+        console.error("Applications loading error:", err);
+        setError(err.message || "Unable to load applications.");
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchApplications();
+  }, []);
 
   const summary = [
     {
@@ -115,6 +135,39 @@ function Applications() {
       return matchesSearch && matchesStatus;
     });
   }, [applications, search, statusFilter]);
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[400px] items-center justify-center">
+        <div className="text-center">
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-blue-600 border-t-transparent" />
+
+          <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+            Loading your applications...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-2xl border border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950/30">
+        <p className="font-semibold text-red-600 dark:text-red-400">
+          Unable to load applications
+        </p>
+
+        <p className="mt-2 text-sm text-red-500">{error}</p>
+
+        <button
+          onClick={() => window.location.reload()}
+          className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white"
+        >
+          Try Again
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -202,6 +255,8 @@ function Applications() {
                 <option value="Under Review">Under Review</option>
                 <option value="Shortlisted">Shortlisted</option>
                 <option value="Rejected">Rejected</option>
+                <option value="Interview">Interview</option>
+                <option value="Accepted">Accepted</option>
               </select>
 
               <ChevronDown
@@ -260,6 +315,17 @@ function Applications() {
                     {app.status}
                   </span>
                 </div>
+
+                <Link
+                  to={`/candidate/applications/${app.id}`}
+                  className="group mt-5 inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition-all duration-200 hover:border-blue-600 hover:bg-blue-600 hover:text-white dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-400 dark:hover:border-blue-500 dark:hover:bg-blue-600 dark:hover:text-white"
+                >
+                  View Application Details
+                  <ArrowUpRight
+                    size={17}
+                    className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  />
+                </Link>
               </article>
             ))
           ) : (

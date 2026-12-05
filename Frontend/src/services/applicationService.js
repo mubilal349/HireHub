@@ -171,3 +171,65 @@ export const getMyShortlistedCount = async () => {
 
   return count ?? 0;
 };
+
+// Get status history for a specific application
+export const getApplicationStatusHistory = async (applicationId) => {
+  const { data, error } = await supabase
+    .from("application_status_history")
+    .select("id, application_id, status, note, created_at")
+    .eq("application_id", applicationId)
+    .order("created_at", { ascending: true });
+
+  if (error) throw error;
+
+  return data || [];
+};
+
+// Get details of a specific candidate application
+export const getApplicationDetails = async (applicationId) => {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError) throw authError;
+
+  if (!user) {
+    throw new Error("You must be logged in to view this application.");
+  }
+
+  const { data, error } = await supabase
+    .from("applications")
+    .select(
+      `
+      id,
+      job_id,
+      candidate_id,
+      cover_letter,
+      resume_url,
+      status,
+      applied_at,
+      updated_at,
+      phone,
+      portfolio_url,
+      github_url,
+      jobs (
+        id,
+        title,
+        company_name,
+        location,
+        job_type,
+        salary_min,
+        salary_max,
+        salary_currency
+      )
+    `,
+    )
+    .eq("id", applicationId)
+    .eq("candidate_id", user.id)
+    .single();
+
+  if (error) throw error;
+
+  return data;
+};
