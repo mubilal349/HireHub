@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { applyForJob } from "../../services/applicationService";
 
 import {
   ArrowLeft,
@@ -77,6 +78,10 @@ const formatJob = (job) => {
 
 function JobDetails() {
   const { id } = useParams();
+  const navigate = useNavigate();
+
+  const [applying, setApplying] = useState(false);
+  const [applicationMessage, setApplicationMessage] = useState("");
 
   const [job, setJob] = useState(null);
   const [relatedJobs, setRelatedJobs] = useState([]);
@@ -143,6 +148,46 @@ function JobDetails() {
       await toggleSavedJob(job);
     } catch (err) {
       console.error("Error saving job:", err);
+    }
+  };
+
+  // Apply for the current job
+
+  const handleApplyJob = async () => {
+    if (!job || applying) return;
+
+    try {
+      setApplying(true);
+      setApplicationMessage("");
+
+      await applyForJob({
+        jobId: job.id,
+        coverLetter: "",
+      });
+
+      setApplicationMessage(
+        "Your application has been submitted successfully!",
+      );
+    } catch (error) {
+      console.error("Application error:", error);
+
+      if (error.message?.includes("User is not authenticated")) {
+        navigate("/login", {
+          state: { from: `/jobs/${job.id}` },
+        });
+        return;
+      }
+
+      if (error.code === "23505") {
+        setApplicationMessage("You have already applied for this job.");
+        return;
+      }
+
+      setApplicationMessage(
+        error.message || "Unable to submit your application. Please try again.",
+      );
+    } finally {
+      setApplying(false);
     }
   };
 
@@ -329,13 +374,15 @@ function JobDetails() {
                 <Share2 size={19} />
               </button>
 
-              <a
-                href="mailto:careers@example.com?subject=Job%20Application"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700"
+              <button
+                type="button"
+                onClick={handleApplyJob}
+                disabled={applying}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Apply Now
-                <ArrowRight size={17} />
-              </a>
+                {applying ? "Applying..." : "Apply Now"}
+                {!applying && <ArrowRight size={17} />}
+              </button>
             </div>
           </div>
 
@@ -400,6 +447,18 @@ function JobDetails() {
                 </p>
               </div>
             </div>
+
+            {applicationMessage && (
+              <div
+                className={`mt-6 rounded-xl border p-4 text-sm font-medium ${
+                  applicationMessage.includes("successfully")
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400"
+                    : "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400"
+                }`}
+              >
+                {applicationMessage}
+              </div>
+            )}
           </div>
         </section>
 
@@ -543,7 +602,6 @@ function JobDetails() {
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                 Job Overview
               </h2>
-
               <div className="mt-6 space-y-5">
                 {[
                   {
@@ -590,15 +648,15 @@ function JobDetails() {
                   </div>
                 ))}
               </div>
-
-              <a
-                href="mailto:careers@example.com?subject=Job%20Application"
-                className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+              <button
+                type="button"
+                onClick={handleApplyJob}
+                disabled={applying}
+                className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Apply for This Job
-                <ArrowRight size={17} />
-              </a>
-
+                {applying ? "Applying..." : "Apply for This Job"}
+                {!applying && <ArrowRight size={17} />}
+              </button>
               <p className="mt-4 text-center text-xs leading-5 text-slate-400">
                 Make sure your resume is updated before applying.
               </p>
