@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useSavedJobs } from "../../context/SavedJobsContext";
 import {
   ArrowUpRight,
   BriefcaseBusiness,
@@ -121,15 +121,7 @@ const recommendedJobs = [
 ];
 
 function CandidateDashboard() {
-  const [savedJobIds, setSavedJobIds] = useState([]);
-
-  const toggleSavedJob = (jobId) => {
-    setSavedJobIds((previousIds) =>
-      previousIds.includes(jobId)
-        ? previousIds.filter((id) => id !== jobId)
-        : [...previousIds, jobId],
-    );
-  };
+  const { toggleSavedJob, isJobSaved } = useSavedJobs();
   return (
     <div className="space-y-8">
       {/* Welcome Section */}
@@ -355,23 +347,19 @@ function CandidateDashboard() {
 
                 <button
                   type="button"
-                  onClick={() => toggleSavedJob(job.id)}
+                  onClick={() => toggleSavedJob(job)}
                   aria-label={
-                    savedJobIds.includes(job.id)
-                      ? "Remove saved job"
-                      : "Save job"
+                    isJobSaved(job.id) ? "Remove saved job" : "Save job"
                   }
                   className={`rounded-lg p-2 transition ${
-                    savedJobIds.includes(job.id)
+                    isJobSaved(job.id)
                       ? "bg-blue-100 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400"
                       : "text-slate-400 hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800 dark:hover:text-blue-400"
                   }`}
                 >
                   <Bookmark
                     size={19}
-                    fill={
-                      savedJobIds.includes(job.id) ? "currentColor" : "none"
-                    }
+                    fill={isJobSaved(job.id) ? "currentColor" : "none"}
                   />
                 </button>
               </div>

@@ -10,48 +10,11 @@ import {
   Building2,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-
-const initialSavedJobs = [
-  {
-    id: 1,
-    title: "Frontend React Developer",
-    company: "TechNova Solutions",
-    location: "Lahore, Pakistan",
-    type: "Full-time",
-    salary: "PKR 60k - 90k",
-    savedDate: "Dec 06, 2026",
-  },
-  {
-    id: 2,
-    title: "MERN Stack Developer",
-    company: "Digital Sphere",
-    location: "Remote",
-    type: "Remote",
-    salary: "PKR 80k - 120k",
-    savedDate: "Dec 04, 2026",
-  },
-  {
-    id: 3,
-    title: "Junior Backend Developer",
-    company: "CodeCraft",
-    location: "Islamabad, Pakistan",
-    type: "Full-time",
-    salary: "PKR 50k - 75k",
-    savedDate: "Dec 02, 2026",
-  },
-  {
-    id: 4,
-    title: "Frontend Developer Intern",
-    company: "Creative Minds",
-    location: "Karachi, Pakistan",
-    type: "Internship",
-    salary: "PKR 25k - 40k",
-    savedDate: "Nov 28, 2026",
-  },
-];
+import { useSavedJobs } from "../../context/SavedJobsContext";
 
 function SavedJobs() {
-  const [savedJobs, setSavedJobs] = useState(initialSavedJobs);
+  const { savedJobs, removeSavedJob } = useSavedJobs();
+
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("All");
 
@@ -68,10 +31,6 @@ function SavedJobs() {
       return matchesSearch && matchesType;
     });
   }, [savedJobs, search, typeFilter]);
-
-  const removeJob = (id) => {
-    setSavedJobs((previousJobs) => previousJobs.filter((job) => job.id !== id));
-  };
 
   return (
     <div className="space-y-8">
@@ -111,6 +70,7 @@ function SavedJobs() {
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Total Saved Jobs
             </p>
+
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
               {savedJobs.length.toString().padStart(2, "0")}
             </h2>
@@ -195,7 +155,7 @@ function SavedJobs() {
 
                 <button
                   type="button"
-                  onClick={() => removeJob(job.id)}
+                  onClick={() => removeSavedJob(job.id)}
                   className="inline-flex w-fit items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-500/20 dark:text-red-400 dark:hover:bg-red-500/10"
                 >
                   <Trash2 size={15} />

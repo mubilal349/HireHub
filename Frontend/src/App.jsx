@@ -1,10 +1,13 @@
-import AppRoutes from "./routes/AppRoutes";
 import { AuthProvider } from "./context/AuthContext";
+import { SavedJobsProvider } from "./context/SavedJobsContext";
+import AppRoutes from "./routes/AppRoutes";
 
 function App() {
   return (
     <AuthProvider>
-      <AppRoutes />
+      <SavedJobsProvider>
+        <AppRoutes />
+      </SavedJobsProvider>
     </AuthProvider>
   );
 }
