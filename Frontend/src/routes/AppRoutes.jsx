@@ -10,6 +10,11 @@ import Login from "../pages/public/Login";
 import Register from "../pages/public/Register";
 
 import CandidateDashboard from "../pages/candidate/CandidateDashboard";
+import Applications from "../pages/candidate/Applications";
+import SavedJobs from "../pages/candidate/SavedJobs";
+import Profile from "../pages/candidate/Profile";
+import Settings from "../pages/candidate/Settings";
+
 import RecruiterDashboard from "../pages/recruiter/RecruiterDashboard";
 import AdminDashboard from "../pages/admin/AdminDashboard";
 
@@ -36,6 +41,17 @@ function AppRoutes() {
       {/* Dashboard Routes */}
       <Route element={<CandidateLayout />}>
         <Route path="/candidate/dashboard" element={<CandidateDashboard />} />
+        <Route element={<CandidateLayout />}>
+          <Route path="/candidate/dashboard" element={<CandidateDashboard />} />
+
+          <Route path="/candidate/applications" element={<Applications />} />
+
+          <Route path="/candidate/saved-jobs" element={<SavedJobs />} />
+
+          <Route path="/candidate/profile" element={<Profile />} />
+
+          <Route path="/candidate/settings" element={<Settings />} />
+        </Route>
       </Route>
 
       <Route path="/recruiter/dashboard" element={<RecruiterDashboard />} />

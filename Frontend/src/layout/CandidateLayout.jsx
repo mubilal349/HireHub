@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import ThemeToggle from "../components/common/ThemeToggle";
+import BackToTop from "../components/common/BackToTop";
 import { supabase } from "../lib/supabase";
 
 function CandidateLayout() {
@@ -184,6 +185,7 @@ function CandidateLayout() {
         <main className="mx-auto w-full max-w-7xl p-4 sm:p-8">
           <Outlet />
         </main>
+        <BackToTop />
       </div>
     </div>
   );
