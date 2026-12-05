@@ -8,12 +8,16 @@ import {
   BriefcaseBusiness,
   Loader2,
   AlertCircle,
+  FileText,
+  Eye,
+  Download,
 } from "lucide-react";
 
 import Container from "../../components/layout/Container";
 import {
   getApplicationDetails,
   getApplicationStatusHistory,
+  getApplicationResumeUrl,
 } from "../../services/applicationService";
 
 function ApplicationDetails() {
@@ -23,6 +27,8 @@ function ApplicationDetails() {
   const [history, setHistory] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [isResumeLoading, setIsResumeLoading] = useState(false);
+  const [resumeError, setResumeError] = useState("");
 
   useEffect(() => {
     const fetchDetails = async () => {
@@ -66,6 +72,33 @@ function ApplicationDetails() {
     };
 
     return statusMap[normalized] || status;
+  };
+
+  const handleResumeAction = async (action) => {
+    try {
+      setIsResumeLoading(true);
+      setResumeError("");
+
+      const signedUrl = await getApplicationResumeUrl(id);
+
+      if (action === "view") {
+        window.open(signedUrl, "_blank", "noopener,noreferrer");
+      } else {
+        const link = document.createElement("a");
+        link.href = signedUrl;
+        link.download = "HireHub-Application-Resume.pdf";
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+    } catch (error) {
+      console.error("Resume action error:", error);
+      setResumeError(error.message || "Unable to access resume.");
+    } finally {
+      setIsResumeLoading(false);
+    }
   };
 
   if (isLoading) {
@@ -233,27 +266,87 @@ function ApplicationDetails() {
           </div>
 
           <aside className="space-y-6">
+            {/* Submitted Resume */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center gap-3">
+                <div className="rounded-xl bg-blue-50 p-3 dark:bg-blue-950/50">
+                  <FileText className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                </div>
+
+                <div>
+                  <h2 className="font-semibold text-slate-900 dark:text-white">
+                    Submitted Resume
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    PDF document
+                  </p>
+                </div>
+              </div>
+
+              {resumeError && (
+                <p className="mt-4 text-sm text-red-500">{resumeError}</p>
+              )}
+
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleResumeAction("view")}
+                  disabled={isResumeLoading || !application.resume_url}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-blue-200 px-3 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-blue-900 dark:text-blue-400 dark:hover:bg-blue-950"
+                >
+                  <Eye size={17} />
+                  View
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleResumeAction("download")}
+                  disabled={isResumeLoading || !application.resume_url}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Download size={17} />
+                  Download
+                </button>
+              </div>
+
+              {!application.resume_url && (
+                <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                  No resume was submitted with this application.
+                </p>
+              )}
+
+              {isResumeLoading && (
+                <p className="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">
+                  Preparing your resume...
+                </p>
+              )}
+            </section>
+
+            {/* Additional Links */}
             <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                 Additional Links
               </h2>
 
-              <div className="mt-4 space-y-4">
+              <div className="mt-5 space-y-5">
                 <div>
                   <p className="text-sm text-slate-500 dark:text-slate-400">
                     Portfolio
                   </p>
+
                   {application.portfolio_url ? (
                     <a
                       href={application.portfolio_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-1 block break-all text-sm font-medium text-blue-600 hover:underline"
+                      className="mt-1 block break-all text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
                     >
                       Visit Portfolio
                     </a>
                   ) : (
-                    <p className="mt-1 text-sm text-slate-500">Not provided</p>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                      Not provided
+                    </p>
                   )}
                 </div>
 
@@ -261,17 +354,20 @@ function ApplicationDetails() {
                   <p className="text-sm text-slate-500 dark:text-slate-400">
                     GitHub
                   </p>
+
                   {application.github_url ? (
                     <a
                       href={application.github_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-1 block break-all text-sm font-medium text-blue-600 hover:underline"
+                      className="mt-1 block break-all text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
                     >
                       Visit GitHub
                     </a>
                   ) : (
-                    <p className="mt-1 text-sm text-slate-500">Not provided</p>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                      Not provided
+                    </p>
                   )}
                 </div>
               </div>

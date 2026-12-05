@@ -233,3 +233,44 @@ export const getApplicationDetails = async (applicationId) => {
 
   return data;
 };
+
+// Generate a secure temporary URL for an application resume
+export const getApplicationResumeUrl = async (applicationId) => {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError) throw authError;
+
+  if (!user) {
+    throw new Error("You must be logged in.");
+  }
+
+  // Only retrieve resumes belonging to the logged-in candidate
+  const { data: application, error } = await supabase
+    .from("applications")
+    .select("resume_url")
+    .eq("id", applicationId)
+    .eq("candidate_id", user.id)
+    .single();
+
+  if (error) throw error;
+
+  if (!application.resume_url) {
+    throw new Error("No resume was submitted with this application.");
+  }
+
+  // Ensure the file belongs to this candidate's storage folder
+  if (!application.resume_url.startsWith(`${user.id}/`)) {
+    throw new Error("Invalid resume file path.");
+  }
+
+  const { data, error: urlError } = await supabase.storage
+    .from("candidate-resumes")
+    .createSignedUrl(application.resume_url, 60 * 10);
+
+  if (urlError) throw urlError;
+
+  return data.signedUrl;
+};
