@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { useState } from "react";
 import {
   ArrowUpRight,
   BriefcaseBusiness,
@@ -21,6 +22,7 @@ const stats = [
     value: "12",
     description: "Jobs you've applied to",
     icon: FileText,
+    path: "/candidate/applications",
     color: "bg-blue-100 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400",
   },
   {
@@ -28,6 +30,7 @@ const stats = [
     value: "04",
     description: "Applications shortlisted",
     icon: CheckCircle2,
+    path: "/candidate/applications",
     color:
       "bg-green-100 text-green-600 dark:bg-green-500/10 dark:text-green-400",
   },
@@ -36,6 +39,7 @@ const stats = [
     value: "08",
     description: "Jobs saved for later",
     icon: Bookmark,
+    path: "/candidate/saved-jobs",
     color:
       "bg-purple-100 text-purple-600 dark:bg-purple-500/10 dark:text-purple-400",
   },
@@ -44,6 +48,7 @@ const stats = [
     value: "24",
     description: "Recruiter profile views",
     icon: UserRound,
+    path: "/candidate/profile",
     color:
       "bg-orange-100 text-orange-600 dark:bg-orange-500/10 dark:text-orange-400",
   },
@@ -116,6 +121,15 @@ const recommendedJobs = [
 ];
 
 function CandidateDashboard() {
+  const [savedJobIds, setSavedJobIds] = useState([]);
+
+  const toggleSavedJob = (jobId) => {
+    setSavedJobIds((previousIds) =>
+      previousIds.includes(jobId)
+        ? previousIds.filter((id) => id !== jobId)
+        : [...previousIds, jobId],
+    );
+  };
   return (
     <div className="space-y-8">
       {/* Welcome Section */}
@@ -149,9 +163,10 @@ function CandidateDashboard() {
           const Icon = stat.icon;
 
           return (
-            <div
+            <Link
               key={stat.title}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+              to={stat.path}
+              className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-blue-300 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-500/40"
             >
               <div className="flex items-center justify-between">
                 <div
@@ -160,7 +175,10 @@ function CandidateDashboard() {
                   <Icon size={21} />
                 </div>
 
-                <ArrowUpRight size={19} className="text-slate-400" />
+                <ArrowUpRight
+                  size={19}
+                  className="text-slate-400 transition group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-blue-600 dark:group-hover:text-blue-400"
+                />
               </div>
 
               <p className="mt-5 text-sm text-slate-500 dark:text-slate-400">
@@ -174,7 +192,7 @@ function CandidateDashboard() {
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 {stat.description}
               </p>
-            </div>
+            </Link>
           );
         })}
       </section>
@@ -335,7 +353,27 @@ function CandidateDashboard() {
                   {job.icon}
                 </div>
 
-                <Bookmark size={19} className="text-slate-400" />
+                <button
+                  type="button"
+                  onClick={() => toggleSavedJob(job.id)}
+                  aria-label={
+                    savedJobIds.includes(job.id)
+                      ? "Remove saved job"
+                      : "Save job"
+                  }
+                  className={`rounded-lg p-2 transition ${
+                    savedJobIds.includes(job.id)
+                      ? "bg-blue-100 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400"
+                      : "text-slate-400 hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800 dark:hover:text-blue-400"
+                  }`}
+                >
+                  <Bookmark
+                    size={19}
+                    fill={
+                      savedJobIds.includes(job.id) ? "currentColor" : "none"
+                    }
+                  />
+                </button>
               </div>
 
               <h3 className="mt-4 font-bold text-slate-900 dark:text-white">
