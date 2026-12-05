@@ -1,8 +1,10 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  font-family: Inter, Arial, sans-serif;
+  font-family: "Inter", sans-serif;
   color: #0f172a;
   background: #f8fafc;
 }
@@ -20,6 +22,7 @@ html {
 body {
   min-width: 320px;
   min-height: 100vh;
+  font-family: "Inter", sans-serif;
 }
 
 button,
@@ -31,9 +34,4 @@ select {
 
 button {
   cursor: pointer;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
 }
