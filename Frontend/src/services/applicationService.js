@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { createNotification } from "./notificationService";
 
 // Upload candidate resume to private Supabase Storage
 export const uploadResume = async (file) => {
@@ -83,6 +84,7 @@ export const getMyApplications = async () => {
 
 // Apply for a job
 
+// Apply for a job and create a notification after successful submission
 export const applyForJob = async ({
   jobId,
   coverLetter = "",
@@ -106,6 +108,7 @@ export const applyForJob = async ({
     throw new Error("Please upload your resume.");
   }
 
+  // Save the application first
   const { data, error } = await supabase
     .from("applications")
     .insert({
@@ -121,6 +124,32 @@ export const applyForJob = async ({
     .single();
 
   if (error) throw error;
+
+  // Retrieve the job title for the notification
+  try {
+    const { data: job, error: jobError } = await supabase
+      .from("jobs")
+      .select("title")
+      .eq("id", jobId)
+      .single();
+
+    if (jobError) throw jobError;
+
+    // Create notification only after application succeeds
+    await createNotification({
+      userId: user.id,
+      title: "Application Submitted",
+      message: `Your application for ${job.title} has been submitted successfully.`,
+      type: "application",
+      link: "/candidate/applications",
+    });
+  } catch (notificationError) {
+    // Do not treat a notification failure as an application failure
+    console.error(
+      "Application submitted, but notification could not be created:",
+      notificationError,
+    );
+  }
 
   return data;
 };

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   BriefcaseBusiness,
@@ -13,12 +13,20 @@ import {
   X,
   Bell,
   CheckCheck,
+  LoaderCircle,
 } from "lucide-react";
 
 import ThemeToggle from "../components/common/ThemeToggle";
 import BackToTop from "../components/common/BackToTop";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../context/AuthContext";
+
+import {
+  getMyNotifications,
+  markAllNotificationsAsRead,
+  markNotificationAsRead,
+  subscribeToNotifications,
+} from "../services/notificationService";
 
 function CandidateLayout() {
   const { user } = useAuth();
@@ -29,6 +37,10 @@ function CandidateLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+
+  const [notifications, setNotifications] = useState([]);
+  const [notificationLoading, setNotificationLoading] = useState(true);
+  const [notificationUpdating, setNotificationUpdating] = useState(false);
 
   const navigate = useNavigate();
 
@@ -65,44 +77,122 @@ function CandidateLayout() {
     },
   ];
 
-  const [notifications, setNotifications] = useState([
-    {
-      id: 1,
-      title: "Application Update",
-      message: "Your MERN Stack Developer application has been shortlisted.",
-      time: "10 minutes ago",
-      unread: true,
-    },
-    {
-      id: 2,
-      title: "New Job Opportunity",
-      message: "A new React Developer position matches your profile.",
-      time: "1 hour ago",
-      unread: true,
-    },
-  ]);
-
   const unreadCount = notifications.filter(
-    (notification) => notification.unread,
+    (notification) => !notification.is_read,
   ).length;
 
-  const markAsRead = (id) => {
-    setNotifications((previous) =>
-      previous.map((notification) =>
-        notification.id === id
-          ? { ...notification, unread: false }
-          : notification,
-      ),
-    );
+  // Fetch notifications
+  const loadNotifications = useCallback(async () => {
+    try {
+      const data = await getMyNotifications();
+      setNotifications(data);
+    } catch (error) {
+      console.error("Failed to load notifications:", error);
+    } finally {
+      setNotificationLoading(false);
+    }
+  }, []);
+
+  // Load notifications and subscribe to real-time changes
+  useEffect(() => {
+    let unsubscribe;
+    let isMounted = true;
+
+    const initializeNotifications = async () => {
+      try {
+        if (!user?.id) {
+          if (isMounted) {
+            setNotifications([]);
+            setNotificationLoading(false);
+          }
+          return;
+        }
+
+        await loadNotifications();
+
+        if (!isMounted) return;
+
+        unsubscribe = subscribeToNotifications(user.id, () => {
+          loadNotifications();
+        });
+      } catch (error) {
+        console.error("Notification initialization failed:", error);
+
+        if (isMounted) {
+          setNotificationLoading(false);
+        }
+      }
+    };
+
+    initializeNotifications();
+
+    return () => {
+      isMounted = false;
+      unsubscribe?.();
+    };
+  }, [user?.id, loadNotifications]);
+
+  // Mark individual notification as read
+  const markAsRead = async (notificationId) => {
+    try {
+      await markNotificationAsRead(notificationId);
+
+      setNotifications((previous) =>
+        previous.map((notification) =>
+          notification.id === notificationId
+            ? { ...notification, is_read: true }
+            : notification,
+        ),
+      );
+    } catch (error) {
+      console.error("Failed to mark notification as read:", error);
+    }
   };
 
-  const markAllAsRead = () => {
-    setNotifications((previous) =>
-      previous.map((notification) => ({
-        ...notification,
-        unread: false,
-      })),
-    );
+  // Mark all notifications as read
+  const markAllAsRead = async () => {
+    if (unreadCount === 0 || notificationUpdating) return;
+
+    setNotificationUpdating(true);
+
+    try {
+      await markAllNotificationsAsRead();
+
+      setNotifications((previous) =>
+        previous.map((notification) => ({
+          ...notification,
+          is_read: true,
+        })),
+      );
+    } catch (error) {
+      console.error("Failed to mark all notifications as read:", error);
+    } finally {
+      setNotificationUpdating(false);
+    }
+  };
+
+  // Notification click
+  const handleNotificationClick = async (notification) => {
+    if (!notification.is_read) {
+      await markAsRead(notification.id);
+    }
+
+    setIsNotificationOpen(false);
+
+    if (notification.link) {
+      navigate(notification.link);
+    }
+  };
+
+  const formatNotificationDate = (date) => {
+    if (!date) return "";
+
+    return new Intl.DateTimeFormat("en", {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(new Date(date));
   };
 
   const handleLogout = async () => {
@@ -246,7 +336,7 @@ function CandidateLayout() {
 
                 {unreadCount > 0 && (
                   <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-red-500 px-1 text-[10px] font-bold text-white dark:border-slate-900">
-                    {unreadCount}
+                    {unreadCount > 99 ? "99+" : unreadCount}
                   </span>
                 )}
               </button>
@@ -271,22 +361,34 @@ function CandidateLayout() {
                     <button
                       type="button"
                       onClick={markAllAsRead}
-                      disabled={unreadCount === 0}
+                      disabled={unreadCount === 0 || notificationUpdating}
                       className="flex items-center gap-1.5 text-xs font-semibold text-blue-600 transition hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40 dark:text-blue-400 dark:hover:text-blue-300"
                     >
-                      <CheckCheck size={15} />
+                      {notificationUpdating ? (
+                        <LoaderCircle size={15} className="animate-spin" />
+                      ) : (
+                        <CheckCheck size={15} />
+                      )}
                       Mark all read
                     </button>
                   </div>
 
                   {/* Notification List */}
                   <div className="max-h-96 overflow-y-auto">
-                    {notifications.length > 0 ? (
+                    {notificationLoading ? (
+                      <div className="flex items-center justify-center gap-2 px-5 py-10 text-sm text-slate-500">
+                        <LoaderCircle
+                          size={18}
+                          className="animate-spin text-blue-600"
+                        />
+                        Loading notifications...
+                      </div>
+                    ) : notifications.length > 0 ? (
                       notifications.map((notification) => (
                         <div
                           key={notification.id}
                           className={`border-b border-slate-100 px-5 py-4 last:border-0 dark:border-slate-800 ${
-                            notification.unread
+                            !notification.is_read
                               ? "bg-blue-50/60 dark:bg-blue-500/5"
                               : "bg-white dark:bg-slate-900"
                           }`}
@@ -302,7 +404,7 @@ function CandidateLayout() {
                                   {notification.title}
                                 </h4>
 
-                                {notification.unread && (
+                                {!notification.is_read && (
                                   <span className="h-2 w-2 shrink-0 rounded-full bg-blue-600" />
                                 )}
                               </div>
@@ -313,10 +415,12 @@ function CandidateLayout() {
 
                               <div className="mt-2 flex items-center justify-between gap-2">
                                 <span className="text-[11px] text-slate-400">
-                                  {notification.time}
+                                  {formatNotificationDate(
+                                    notification.created_at,
+                                  )}
                                 </span>
 
-                                {notification.unread && (
+                                {!notification.is_read && (
                                   <button
                                     type="button"
                                     onClick={() => markAsRead(notification.id)}
@@ -326,6 +430,18 @@ function CandidateLayout() {
                                   </button>
                                 )}
                               </div>
+
+                              {notification.link && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleNotificationClick(notification)
+                                  }
+                                  className="mt-2 text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400"
+                                >
+                                  View details
+                                </button>
+                              )}
                             </div>
                           </div>
                         </div>
