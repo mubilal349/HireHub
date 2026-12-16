@@ -2,6 +2,7 @@ import { Routes, Route } from "react-router-dom";
 
 import PublicLayout from "../layout/PublicLayout";
 import CandidateLayout from "../layout/CandidateLayout";
+import RecruiterLayout from "../layout/RecruiterLayout";
 
 import Home from "../pages/public/Home";
 import Jobs from "../pages/public/Jobs";
@@ -19,6 +20,8 @@ import Settings from "../pages/candidate/Settings";
 import ApplicationDetails from "../pages/candidate/ApplicationDetails";
 
 import RecruiterDashboard from "../pages/recruiter/RecruiterDashboard";
+import CompanyProfile from "../pages/recruiter/CompanyProfile";
+
 import AdminDashboard from "../pages/admin/AdminDashboard";
 
 import ForgotPassword from "../pages/public/ForgotPassword";
@@ -57,7 +60,10 @@ function AppRoutes() {
       </Route>
 
       {/* Recruiter Dashboard */}
-      <Route path="/recruiter/dashboard" element={<RecruiterDashboard />} />
+      <Route element={<RecruiterLayout />}>
+        <Route path="/recruiter/dashboard" element={<RecruiterDashboard />} />
+        <Route path="/recruiter/company" element={<CompanyProfile />} />
+      </Route>
 
       {/* Admin Dashboard */}
       <Route path="/admin/dashboard" element={<AdminDashboard />} />
