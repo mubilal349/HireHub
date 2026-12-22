@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 
 import Container from "../../components/layout/Container";
-import ApplicantCard from "./ApplicantCard";
+import ApplicantCard from "../../components/recruiter/ApplicantCard";
 
 import {
   getRecruiterApplications,
