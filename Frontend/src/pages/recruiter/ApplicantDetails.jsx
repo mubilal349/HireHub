@@ -28,7 +28,16 @@ import {
   getRecruiterApplicationDetails,
   getRecruiterApplicationResumeUrl,
   getRecruiterApplicationStatusHistory,
+  updateRecruiterApplicationStatus,
 } from "../../services/recruiterApplicationService";
+
+const APPLICATION_STATUSES = [
+  "pending",
+  "under_review",
+  "shortlisted",
+  "rejected",
+  "accepted",
+];
 
 const statusStyles = {
   pending:
@@ -78,12 +87,14 @@ const formatDateTime = (date) => {
 };
 
 const formatExperience = (experience) => {
-  if (!experience) return "No experience information provided.";
+  if (!experience) return [];
 
   if (Array.isArray(experience)) {
     return experience
       .map((item) => {
         if (typeof item === "string") return item;
+
+        if (typeof item !== "object" || !item) return "";
 
         return [
           item.position || item.title || item.role,
@@ -98,7 +109,7 @@ const formatExperience = (experience) => {
   }
 
   if (typeof experience === "object") {
-    return [
+    const formatted = [
       experience.position || experience.title || experience.role,
       experience.company,
       experience.duration,
@@ -106,6 +117,8 @@ const formatExperience = (experience) => {
     ]
       .filter(Boolean)
       .join(" • ");
+
+    return formatted ? [formatted] : [];
   }
 
   return [String(experience)];
@@ -122,6 +135,14 @@ function ApplicantDetails() {
   const [resumeLoading, setResumeLoading] = useState(false);
   const [resumeError, setResumeError] = useState("");
 
+  // Application status management
+  const [selectedStatus, setSelectedStatus] = useState("pending");
+  const [statusNote, setStatusNote] = useState("");
+  const [statusLoading, setStatusLoading] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [statusError, setStatusError] = useState("");
+
+  // Fetch application details and history
   useEffect(() => {
     let active = true;
 
@@ -139,6 +160,7 @@ function ApplicantDetails() {
 
         setApplication(applicationData);
         setHistory(historyData || []);
+        setSelectedStatus(applicationData.status || "pending");
       } catch (err) {
         console.error("Applicant details error:", err);
 
@@ -159,6 +181,56 @@ function ApplicantDetails() {
     };
   }, [applicationId]);
 
+  // Update application status
+  const handleStatusUpdate = async (e) => {
+    e.preventDefault();
+
+    if (!application) return;
+
+    if (!APPLICATION_STATUSES.includes(selectedStatus)) {
+      setStatusError("Please select a valid application status.");
+      setStatusMessage("");
+      return;
+    }
+
+    if (selectedStatus === application.status) {
+      setStatusError("Please select a different application status.");
+      setStatusMessage("");
+      return;
+    }
+
+    try {
+      setStatusLoading(true);
+      setStatusError("");
+      setStatusMessage("");
+
+      await updateRecruiterApplicationStatus(
+        applicationId,
+        selectedStatus,
+        statusNote,
+      );
+
+      const [updatedApplication, updatedHistory] = await Promise.all([
+        getRecruiterApplicationDetails(applicationId),
+        getRecruiterApplicationStatusHistory(applicationId),
+      ]);
+
+      setApplication(updatedApplication);
+      setHistory(updatedHistory || []);
+      setSelectedStatus(updatedApplication.status || "pending");
+      setStatusNote("");
+
+      setStatusMessage("Application status updated successfully.");
+    } catch (err) {
+      console.error("Status update error:", err);
+
+      setStatusError(err.message || "Unable to update application status.");
+    } finally {
+      setStatusLoading(false);
+    }
+  };
+
+  // View or download private candidate resume
   const handleResumeAction = async (action) => {
     try {
       setResumeLoading(true);
@@ -180,6 +252,7 @@ function ApplicantDetails() {
         }
       } else {
         const link = document.createElement("a");
+
         link.href = signedUrl;
         link.download = "HireHub-Candidate-Resume.pdf";
         link.target = "_blank";
@@ -191,6 +264,7 @@ function ApplicantDetails() {
       }
     } catch (err) {
       console.error("Resume access error:", err);
+
       setResumeError(err.message || "Unable to access candidate resume.");
     } finally {
       setResumeLoading(false);
@@ -248,7 +322,6 @@ function ApplicantDetails() {
       : [];
 
   const experienceItems = formatExperience(candidate.experience);
-
   const status = application.status || "pending";
 
   return (
@@ -577,6 +650,115 @@ function ApplicantDetails() {
 
           {/* Sidebar */}
           <aside className="space-y-6">
+            {/* Application Status Management */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center gap-3">
+                <div className="rounded-xl bg-blue-50 p-3 dark:bg-blue-500/10">
+                  <RefreshCw
+                    size={22}
+                    className="text-blue-600 dark:text-blue-400"
+                  />
+                </div>
+
+                <div>
+                  <h2 className="font-bold text-slate-900 dark:text-white">
+                    Update Application
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Manage candidate application status
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleStatusUpdate} className="mt-5 space-y-4">
+                <div>
+                  <label
+                    htmlFor="application-status"
+                    className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300"
+                  >
+                    Application Status
+                  </label>
+
+                  <select
+                    id="application-status"
+                    value={selectedStatus}
+                    onChange={(e) => {
+                      setSelectedStatus(e.target.value);
+                      setStatusError("");
+                      setStatusMessage("");
+                    }}
+                    disabled={statusLoading}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="under_review">Under Review</option>
+                    <option value="shortlisted">Shortlisted</option>
+                    <option value="rejected">Rejected</option>
+                    <option value="accepted">Accepted</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="status-note"
+                    className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300"
+                  >
+                    Internal Note
+                    <span className="ml-1 text-xs font-normal text-slate-400">
+                      (Optional)
+                    </span>
+                  </label>
+
+                  <textarea
+                    id="status-note"
+                    rows={3}
+                    value={statusNote}
+                    onChange={(e) => setStatusNote(e.target.value)}
+                    disabled={statusLoading}
+                    maxLength={1000}
+                    placeholder="Add a note about this status update..."
+                    className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+
+                  <p className="mt-1 text-right text-xs text-slate-400">
+                    {statusNote.length}/1000
+                  </p>
+                </div>
+
+                {statusError && (
+                  <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600 dark:bg-red-500/10 dark:text-red-400">
+                    {statusError}
+                  </div>
+                )}
+
+                {statusMessage && (
+                  <div className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+                    {statusMessage}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={
+                    statusLoading || selectedStatus === application.status
+                  }
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {statusLoading ? (
+                    <>
+                      <Loader2 size={17} className="animate-spin" />
+                      Updating...
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw size={16} />
+                      Save Status
+                    </>
+                  )}
+                </button>
+              </form>
+            </section>
+
             {/* Resume */}
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-center gap-3">

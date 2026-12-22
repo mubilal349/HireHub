@@ -18,7 +18,7 @@ export const uploadResume = async (file) => {
     throw new Error("Please upload a PDF file.");
   }
 
-  const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+  const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
   if (file.size > MAX_FILE_SIZE) {
     throw new Error("Resume must be smaller than 5 MB.");
@@ -40,6 +40,7 @@ export const uploadResume = async (file) => {
 
   return data.path;
 };
+
 // Get all applications belonging to the logged-in candidate
 export const getMyApplications = async () => {
   const {
@@ -82,9 +83,7 @@ export const getMyApplications = async () => {
   return data;
 };
 
-// Apply for a job
-
-// Apply for a job and create a notification after successful submission
+// Apply for a job and notify the candidate and recruiter
 export const applyForJob = async ({
   jobId,
   coverLetter = "",
@@ -125,30 +124,60 @@ export const applyForJob = async ({
 
   if (error) throw error;
 
-  // Retrieve the job title for the notification
+  // Retrieve job information for both notifications
+  let job = null;
+
   try {
-    const { data: job, error: jobError } = await supabase
+    const { data: jobData, error: jobError } = await supabase
       .from("jobs")
-      .select("title")
+      .select("id, title, company_name, recruiter_id")
       .eq("id", jobId)
       .single();
 
     if (jobError) throw jobError;
 
-    // Create notification only after application succeeds
+    job = jobData;
+  } catch (jobError) {
+    console.error(
+      "Application submitted, but job notification details could not be retrieved:",
+      jobError,
+    );
+  }
+
+  const jobTitle = job?.title || "the job";
+
+  // Notify the candidate
+  try {
     await createNotification({
       userId: user.id,
       title: "Application Submitted",
-      message: `Your application for ${job.title} has been submitted successfully.`,
+      message: `Your application for ${jobTitle} has been submitted successfully.`,
       type: "application",
       link: "/candidate/applications",
     });
   } catch (notificationError) {
-    // Do not treat a notification failure as an application failure
     console.error(
-      "Application submitted, but notification could not be created:",
+      "Application submitted, but candidate notification failed:",
       notificationError,
     );
+  }
+
+  // Notify the recruiter who owns the job
+  if (job?.recruiter_id) {
+    try {
+      await createNotification({
+        userId: job.recruiter_id,
+        title: "New Job Application",
+        message: `A new application has been received for ${jobTitle}.`,
+        type: "new_application",
+        link: `/recruiter/applicants/${data.id}`,
+      });
+    } catch (notificationError) {
+      console.error(
+        "Application submitted, but recruiter notification failed:",
+        notificationError,
+      );
+    }
   }
 
   return data;

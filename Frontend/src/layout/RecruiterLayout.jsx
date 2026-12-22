@@ -18,6 +18,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import ThemeToggle from "../components/common/ThemeToggle";
 import BackToTop from "../components/common/BackToTop";
+import NotificationBell from "../components/common/NotificationBell";
 
 const navigation = [
   {
@@ -172,7 +173,6 @@ function RecruiterLayout() {
                     <>
                       <span className="flex items-center gap-3">
                         <Icon size={19} />
-
                         {item.name}
                       </span>
 
@@ -218,7 +218,7 @@ function RecruiterLayout() {
       {/* Main Content */}
       <div className="min-h-screen lg:pl-72">
         {/* Header */}
-        <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/90 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-[100] flex h-20 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/90 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -231,7 +231,10 @@ function RecruiterLayout() {
 
             <div>
               <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                Recruiter Portal
+                Recruiter{" "}
+                <span className="bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 bg-clip-text font-extrabold tracking-tight text-transparent">
+                  Portal
+                </span>
               </p>
 
               <p className="hidden text-xs text-slate-500 dark:text-slate-400 sm:block">
@@ -240,11 +243,43 @@ function RecruiterLayout() {
             </div>
           </div>
 
+          {/* Header Actions */}
           <div className="flex items-center gap-3">
+            <NotificationBell />
+
             <ThemeToggle />
 
-            <div className="hidden h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400 sm:flex">
-              <UserRound size={18} />
+            <div className="relative hidden sm:block group">
+              <button
+                type="button"
+                aria-label="Open profile menu"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-blue-700 transition hover:ring-4 hover:ring-blue-100 dark:bg-blue-500/10 dark:text-blue-400 dark:hover:ring-blue-500/10"
+              >
+                <UserRound size={18} />
+              </button>
+
+              {/* Profile Dropdown */}
+              <div className="invisible absolute right-0 top-full z-50 w-64 translate-y-2 pt-3 opacity-0 transition-all duration-200 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                  <div className="border-b border-slate-200 px-4 py-4 dark:border-slate-700">
+                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                      {recruiterName}
+                    </p>
+
+                    <p className="mt-1 break-all text-xs text-slate-500 dark:text-slate-400">
+                      {user?.email || "Loading email..."}
+                    </p>
+                  </div>
+
+                  <Link
+                    to="/recruiter/company"
+                    className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    <UserRound size={17} />
+                    Company Profile
+                  </Link>
+                </div>
+              </div>
             </div>
           </div>
         </header>

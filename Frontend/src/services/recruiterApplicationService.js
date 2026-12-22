@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { createNotification } from "./notificationService";
 
 const APPLICATION_STATUSES = [
   "pending",
@@ -88,20 +89,27 @@ const verifyRecruiterApplication = async (applicationId, recruiterId) => {
       job_id,
       resume_url,
       status,
-      jobs!inner (
+      job:jobs!inner (
         id,
-        recruiter_id
+        recruiter_id,
+        title
       )
     `,
     )
     .eq("id", applicationId)
-    .eq("jobs.recruiter_id", recruiterId)
+    .eq("job.recruiter_id", recruiterId)
     .single();
 
   if (error || !application) {
     throw new Error(
-      "Application not found or you do not have permission to access it.",
+      `Application not found or you do not have permission to access it: ${
+        error?.message || "Unknown error"
+      }`,
     );
+  }
+
+  if (!application.candidate_id || !application.job?.title) {
+    throw new Error("Application candidate or job information is missing.");
   }
 
   return application;
@@ -245,6 +253,7 @@ export const updateRecruiterApplicationStatus = async (
     throw new Error("The application already has this status.");
   }
 
+  // Update application status.
   const { data: updatedApplication, error: updateError } = await supabase
     .from("applications")
     .update({
@@ -259,6 +268,7 @@ export const updateRecruiterApplicationStatus = async (
     throw new Error(updateError.message);
   }
 
+  // Record status history.
   const { error: historyError } = await supabase
     .from("application_status_history")
     .insert({
@@ -271,6 +281,31 @@ export const updateRecruiterApplicationStatus = async (
   if (historyError) {
     throw new Error(
       `Status was updated, but history could not be saved: ${historyError.message}`,
+    );
+  }
+
+  // Send notification to the candidate.
+  const statusLabels = {
+    pending: "Pending",
+    under_review: "Under Review",
+    shortlisted: "Shortlisted",
+    rejected: "Rejected",
+    accepted: "Accepted",
+  };
+
+  try {
+    await createNotification({
+      userId: application.candidate_id,
+      title: "Application Status Updated",
+      message: `Your application for ${application.job.title} is now ${statusLabels[newStatus]}.`,
+      link: "/candidate/applications",
+      type: "application_status",
+    });
+  } catch (notificationError) {
+    // Notification failure must not undo a successful status update.
+    console.error(
+      "Application status was updated, but notification failed:",
+      notificationError,
     );
   }
 
