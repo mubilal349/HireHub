@@ -82,26 +82,32 @@ export const markAllNotificationsAsRead = async () => {
 
 // Subscribe to real-time notification changes
 export const subscribeToNotifications = (userId, callback) => {
-  const channel = supabase
-    .channel(`notifications-${userId}`)
-    .on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "notifications",
-        filter: `user_id=eq.${userId}`,
-      },
-      callback,
-    )
-    .subscribe();
+  const channelName = `notifications-${userId}-${crypto.randomUUID()}`;
+  const channel = supabase.channel(channelName);
+
+  channel.on(
+    "postgres_changes",
+    {
+      event: "*",
+      schema: "public",
+      table: "notifications",
+      filter: `user_id=eq.${userId}`,
+    },
+    callback,
+  );
+
+  channel.subscribe((status, error) => {
+    if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+      console.error("Notification subscription failed:", status, error);
+    }
+  });
 
   return () => {
     supabase.removeChannel(channel);
   };
 };
 
-// Create a notification
+// Create a notification without requesting access to the recipient's row
 export const createNotification = async ({
   userId,
   title,
@@ -109,21 +115,27 @@ export const createNotification = async ({
   type = "general",
   link = null,
 }) => {
-  const { data, error } = await supabase
-    .from("notifications")
-    .insert([
-      {
-        user_id: userId,
-        title,
-        message,
-        type,
-        link,
-      },
-    ])
-    .select()
-    .single();
+  const { error } = await supabase.from("notifications").insert({
+    user_id: userId,
+    title,
+    message,
+    type,
+    link,
+  });
 
-  if (error) throw error;
+  if (error) {
+    console.error("Notification insertion failed:", {
+      userId,
+      title,
+      type,
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+    });
 
-  return data;
+    throw error;
+  }
+
+  return true;
 };
