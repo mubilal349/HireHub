@@ -25,6 +25,7 @@ import CreateJob from "../pages/recruiter/CreateJob";
 import EditJob from "../pages/recruiter/EditJob";
 import RecruiterApplications from "../pages/recruiter/RecruiterApplications";
 import JobApplicants from "../pages/recruiter/JobApplicants";
+import ApplicantDetails from "../pages/recruiter/ApplicantDetails";
 import CompanyProfile from "../pages/recruiter/CompanyProfile";
 
 import AdminDashboard from "../pages/admin/AdminDashboard";
@@ -77,6 +78,11 @@ function AppRoutes() {
         <Route
           path="/recruiter/jobs/:id/applicants"
           element={<JobApplicants />}
+        />
+
+        <Route
+          path="/recruiter/applicants/:applicationId"
+          element={<ApplicantDetails />}
         />
         <Route path="/recruiter/company" element={<CompanyProfile />} />
       </Route>
